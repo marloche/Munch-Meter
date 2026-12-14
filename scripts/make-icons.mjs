@@ -1,12 +1,74 @@
-// Writes the app icons as PNGs (Munch the rice ball on a persimmon square), using only Node built-ins.
+// Writes the app icons as PNGs, using only Node built-ins: Munch, the pixel rice ball, filling up with gold
+// inside a gold calorie ring, on Pixel Grimoire obsidian. Drawn on a 27×27 pixel grid; every grid pixel becomes
+// a whole square of real pixels, so the art stays sharp at every size.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
-const BG = [0xc2, 0x49, 0x1f]; // persimmon accent
-const RICE = [0xff, 0xfd, 0xf7];
-const NORI = [0x24, 0x1d, 0x18];
-const INK = [0x24, 0x1d, 0x18];
-const BLUSH = [0xf2, 0xb8, 0xa2];
+// Colors from the app (src/style.css and PAL in src/ui/pixel.tsx).
+const HEX = {
+  bg: '#0d0a14', // obsidian
+  disc: '#181227', // panel
+  k: '#120b18', // outline
+  w: '#f4ecdb', // rice
+  s: '#d8cbb3', // rice shade
+  y: '#f0b43c', // gold
+  Y: '#ffe08a', // light gold
+  d: '#9c6a33', // gold shade
+  o: '#e8896a', // blush
+  n: '#1d2b25', // nori
+  N: '#2f4a3d', // nori highlight
+  x: '#3b3550', // ring track
+};
+const RGB = Object.fromEntries(Object.entries(HEX).map(([k, h]) => [k, [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))]));
+
+// Munch as the app draws it: munchRows('munching', 0.3) in src/ui/pixel.tsx (copied: this script runs before TypeScript).
+const MUNCH = [
+  '......kkk......',
+  '.....kwwsk.....',
+  '....kwwwwsk....',
+  '....kwwwwsk....',
+  '...kwwwwwwsk...',
+  '...kwwwwwwsk...',
+  '..kwwwwwwwwsk..',
+  '..kwkwwwwkwsk..',
+  '.kwwkkwwwkkwsk.',
+  '.koowwkwkwwook.',
+  'kYyyyyykyyyyydk',
+  'kYyyynNnnnyyydk',
+  'kYyyynNnnnyyydk',
+  '.kYyynnnnnyydk.',
+  '..kkkkkkkkkkk..',
+];
+const STAR = ['.Y.', 'YwY', '.Y.'];
+
+const G = 27;
+const C = G / 2; // center of the grid
+const RING = 10; // ring radius in grid pixels: the ring ends at 10.5/27 of the width, inside Android's 40% safe circle
+const FILLED = 0.75; // how much of the ring is gold, like the calorie ring on Today
+
+/** The 27×27 picture as palette keys. */
+function grid() {
+  const g = [];
+  for (let y = 0; y < G; y++) {
+    const row = [];
+    for (let x = 0; x < G; x++) {
+      const dx = x + 0.5 - C;
+      const dy = y + 0.5 - C;
+      const r = Math.hypot(dx, dy);
+      if (r < RING - 0.5) row.push('disc');
+      else if (r < RING + 0.5) {
+        const turn = ((Math.atan2(dx, -dy) / (2 * Math.PI)) + 1) % 1; // 0 at 12 o'clock, going clockwise
+        row.push(turn < FILLED ? 'y' : 'x');
+      } else row.push('bg');
+    }
+    g.push(row);
+  }
+  const stamp = (rows, x0, y0) => rows.forEach((r, y) => [...r].forEach((c, x) => c !== '.' && (g[y0 + y][x0 + x] = c)));
+  stamp(MUNCH, 6, 6);
+  stamp(STAR, 18, 8);
+  g[8][7] = 'Y'; // a one-pixel twinkle
+  return g;
+}
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -27,50 +89,18 @@ const chunk = (type, data) => {
   return out;
 };
 
-// Rice ball: a triangle (point up) grown by R, so the corners come out round.
-const TRI = [[0, -0.2], [0.26, 0.24], [-0.26, 0.24]];
-const R = 0.13;
-function segDist(px, py, [ax, ay], [bx, by]) {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
-  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
-}
-function inRice(x, y) {
-  const side = (a, b) => (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
-  const s = [side(TRI[0], TRI[1]), side(TRI[1], TRI[2]), side(TRI[2], TRI[0])];
-  if (s.every((v) => v >= 0) || s.every((v) => v <= 0)) return true;
-  return [0, 1, 2].some((i) => segDist(x, y, TRI[i], TRI[(i + 1) % 3]) <= R);
-}
-
-function colorAt(x, y) {
-  if (!inRice(x, y)) return BG;
-  if (y > 0.2 && Math.abs(x) < 0.15) return NORI;
-  if (Math.hypot(x + 0.1, y - 0.05) < 0.032 || Math.hypot(x - 0.1, y - 0.05) < 0.032) return INK;
-  // Smile: a thin arc under the eyes.
-  const d = Math.hypot(x, y - 0.075);
-  if (y > 0.09 && d > 0.042 && d < 0.062) return INK;
-  if (((x + 0.2) / 0.05) ** 2 + ((y - 0.1) / 0.028) ** 2 < 1 || ((x - 0.2) / 0.05) ** 2 + ((y - 0.1) / 0.028) ** 2 < 1) return BLUSH;
-  return RICE;
-}
-
-function png(size) {
+/** Opaque RGB PNG (iOS fills see-through icons with black). Leftover edge pixels are obsidian, like the grid's border. */
+function png(size, g) {
+  const cell = Math.floor(size / G);
+  const margin = Math.floor((size - cell * G) / 2);
   const raw = Buffer.alloc(size * (size * 3 + 1));
-  const S = 4; // supersampling per axis
-  for (let y = 0; y < size; y++) {
-    raw[y * (size * 3 + 1)] = 0;
-    for (let x = 0; x < size; x++) {
-      const acc = [0, 0, 0];
-      for (let sy = 0; sy < S; sy++)
-        for (let sx = 0; sx < S; sx++) {
-          // Scale 0.95 keeps Munch inside the maskable safe zone.
-          const u = ((x + (sx + 0.5) / S) / size - 0.5) / 0.95;
-          const v = ((y + (sy + 0.5) / S) / size - 0.5) / 0.95;
-          const c = colorAt(u, v);
-          for (let i = 0; i < 3; i++) acc[i] += c[i];
-        }
-      const o = y * (size * 3 + 1) + 1 + x * 3;
-      for (let i = 0; i < 3; i++) raw[o + i] = Math.round(acc[i] / (S * S));
+  for (let py = 0; py < size; py++) {
+    raw[py * (size * 3 + 1)] = 0;
+    const gy = Math.floor((py - margin) / cell);
+    for (let px = 0; px < size; px++) {
+      const gx = Math.floor((px - margin) / cell);
+      const key = gx >= 0 && gx < G && gy >= 0 && gy < G ? g[gy][gx] : 'bg';
+      RGB[key].forEach((v, i) => (raw[py * (size * 3 + 1) + 1 + px * 3 + i] = v));
     }
   }
   const ihdr = Buffer.alloc(13);
@@ -86,7 +116,8 @@ function png(size) {
   ]);
 }
 
+const g = grid();
 mkdirSync('public/icons', { recursive: true });
-writeFileSync('public/icons/icon-192.png', png(192));
-writeFileSync('public/icons/icon-512.png', png(512));
-writeFileSync('public/icons/apple-touch-icon.png', png(180));
+writeFileSync('public/icons/icon-192.png', png(192, g));
+writeFileSync('public/icons/icon-512.png', png(512, g));
+writeFileSync('public/icons/apple-touch-icon.png', png(180, g));
