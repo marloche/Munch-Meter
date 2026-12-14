@@ -1,0 +1,116 @@
+// Foods, log entries and day totals.
+
+export type FoodSource = 'staple' | 'custom' | 'off' | 'recipe';
+
+/** Nutrition is per one serving. */
+export interface Food {
+  id: string;
+  name: string;
+  brand?: string;
+  serving: string;
+  grams: number;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  source: FoodSource;
+  cat?: string;
+  barcode?: string;
+}
+
+export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snacks';
+export const MEALS: { id: Meal; label: string }[] = [
+  { id: 'breakfast', label: 'Breakfast' },
+  { id: 'lunch', label: 'Lunch' },
+  { id: 'dinner', label: 'Dinner' },
+  { id: 'snacks', label: 'Snacks' },
+];
+
+/** A logged item. Nutrition is copied in, so editing a food later never rewrites history. */
+export interface Entry {
+  id: string;
+  foodId: string | null;
+  name: string;
+  meal: Meal;
+  servings: number;
+  serving: string;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export interface Totals {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export const ZERO: Totals = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+/** Nutrition for `servings` of a food. */
+export function scale(f: Totals, servings: number): Totals {
+  return { kcal: f.kcal * servings, protein: f.protein * servings, carbs: f.carbs * servings, fat: f.fat * servings };
+}
+
+export function entryFrom(food: Food, servings: number, meal: Meal): Entry {
+  return { id: uid(), foodId: food.id, name: food.name, meal, servings, serving: food.serving, ...scale(food, servings) };
+}
+
+/** Change an entry's servings; nutrition scales from its own snapshot. */
+export function reserve(e: Entry, servings: number): Entry {
+  const per = scale(e, 1 / e.servings);
+  return { ...e, servings, ...scale(per, servings) };
+}
+
+export function totals(entries: Entry[]): Totals {
+  return entries.reduce(
+    (t, e) => ({ kcal: t.kcal + e.kcal, protein: t.protein + e.protein, carbs: t.carbs + e.carbs, fat: t.fat + e.fat }),
+    ZERO,
+  );
+}
+
+const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+/** Every word of the query must appear; names that start with the query rank first. */
+export function searchFoods(foods: Food[], query: string, limit = 50): Food[] {
+  const q = norm(query.trim());
+  if (!q) return [];
+  const words = q.split(/\s+/);
+  const scored: { f: Food; s: number }[] = [];
+  for (const f of foods) {
+    const hay = norm(`${f.name} ${f.brand ?? ''} ${f.cat ?? ''}`);
+    if (!words.every((w) => hay.includes(w))) continue;
+    const name = norm(f.name);
+    const s = (name.startsWith(q) ? 0 : name.includes(q) ? 1 : 2) * 1000 + name.length;
+    scored.push({ f, s });
+  }
+  return scored.sort((a, b) => a.s - b.s).slice(0, limit).map((x) => x.f);
+}
+
+/** Most recently logged foods first, one row per food, from the newest days back. */
+export function recentFoodIds(log: Record<string, Entry[]>, limit = 30): string[] {
+  const seen = new Set<string>();
+  const days = Object.keys(log).sort().reverse();
+  for (const d of days) {
+    for (const e of [...log[d]].reverse()) {
+      if (e.foodId && !seen.has(e.foodId)) seen.add(e.foodId);
+      if (seen.size >= limit) return [...seen];
+    }
+  }
+  return [...seen];
+}
+
+/** Consecutive days with at least one entry, ending today (or yesterday if today is empty so far). */
+export function streak(log: Record<string, Entry[]>, today: string, addDays: (k: string, n: number) => string): number {
+  let day = log[today]?.length ? today : addDays(today, -1);
+  let n = 0;
+  while (log[day]?.length) {
+    n++;
+    day = addDays(day, -1);
+  }
+  return n;
+}
