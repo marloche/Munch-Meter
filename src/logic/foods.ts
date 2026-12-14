@@ -115,6 +115,17 @@ export function streak(log: Record<string, Entry[]>, today: string, addDays: (k:
   return n;
 }
 
+/** Days in a row a supplement was ticked, up to `day`. A streak still counts while `day` itself isn't ticked yet. */
+export function suppStreak(suppLog: Record<string, string[]>, id: string, day: string, addDays: (k: string, n: number) => string): number {
+  let d = suppLog[day]?.includes(id) ? day : addDays(day, -1);
+  let n = 0;
+  while (suppLog[d]?.includes(id)) {
+    n++;
+    d = addDays(d, -1);
+  }
+  return n;
+}
+
 /** Copies of entries with fresh ids (for copying a meal to another day), optionally moved to another meal. */
 export function cloneEntries(entries: Entry[], meal?: Meal): Entry[] {
   return entries.map((e) => ({ ...e, id: uid(), ...(meal ? { meal } : {}) }));

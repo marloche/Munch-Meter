@@ -37,7 +37,8 @@ export const usePlan = sharedStored<PlanItem[]>('plan', STARTER_PLAN);
 export const usePrices = sharedStored<Record<string, Price>>('prices', {});
 export const useGroceryChecked = sharedStored<string[]>('grocery-checked', []);
 export const useCheckIns = sharedStored<CheckIn[]>('checkins', []);
-export const useSettings = sharedStored<{ budget: number }>('settings', { budget: 50 });
+/** `sound` is missing in older saves; missing means on. */
+export const useSettings = sharedStored<{ budget: number; sound?: boolean }>('settings', { budget: 50 });
 
 /** My starter pantry is added once per device; `open` keeps its Undo note showing until I close it. */
 export interface PantrySeed {

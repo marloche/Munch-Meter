@@ -187,6 +187,14 @@ export function Me() {
       </section>
 
       <section className="card form">
+        <h2>Sound</h2>
+        <label className="switch">
+          <input type="checkbox" checked={settings.sound !== false} onChange={(e) => setSettings((s) => ({ ...s, sound: e.target.checked }))} />
+          <span>8-bit sound effects when you log food, tick a supplement or hit your target. The iPhone's silent switch mutes them.</span>
+        </label>
+      </section>
+
+      <section className="card form">
         <h2>Backup</h2>
         <p className="hint">Everything lives on this phone only. Export now and then, and before clearing Safari data.</p>
         <div className="row">

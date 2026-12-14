@@ -613,46 +613,73 @@ h3 {
   transition: width 400ms steps(8);
 }
 
-/* Supplements: potion buttons. Untaken potions are dim; taken ones glow. */
+/* Supplements: one check row each. Untaken = dim potion + empty box; taken = gold box + glowing potion. */
 .supps {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  flex-direction: column;
+  padding: 4px 14px;
 }
 .supp {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 46px;
-  padding: 0 16px 0 10px;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 0;
   border: 0;
-  border-radius: 0;
-  background: var(--card);
-  box-shadow: var(--frame-sm);
-  font-weight: 600;
+  background: none;
+  color: inherit;
+  text-align: left;
   transition: transform 80ms steps(2);
 }
-.supp em {
-  font-style: normal;
-  color: var(--ink-2);
-  font-weight: 400;
-  font-size: 0.875rem;
+.supp + .supp {
+  border-top: 2px dotted var(--line);
 }
-.supp .tick {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 24px;
-  opacity: 0.4;
+.supp .px-slot {
+  opacity: 0.55;
   filter: grayscale(1);
 }
-.supp.on {
-  box-shadow: var(--frame-gold);
-  background: var(--accent-soft);
-}
-.supp.on .tick {
+.supp.on .px-slot {
   opacity: 1;
   filter: drop-shadow(0 0 4px rgba(76, 196, 122, 0.7));
+}
+.supp-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.supp-name {
+  font-weight: 700;
+}
+.supp-name em {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.supp-sub {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+.supp.on .supp-sub {
+  color: var(--p);
+}
+.supp-box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: var(--well);
+  box-shadow: var(--frame-sm);
+  font-family: var(--text);
+  font-weight: 800;
+  font-size: 1.125rem;
+}
+.supp.on .supp-box {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: var(--frame-gold);
 }
 
 /* Meals and food rows */
@@ -1020,6 +1047,76 @@ h3 {
 .preview span {
   font-size: 0.8125rem;
   color: var(--ink-2);
+}
+
+/* Photo guess: the shot in a gold frame, two picker buttons, a download bar on first use */
+.photo-guess {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.photo-shot {
+  width: min(100%, 240px);
+  aspect-ratio: 1;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--well);
+  box-shadow: var(--frame-gold);
+}
+.photo-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover; /* the model also looks at the middle square */
+}
+.photo-btns {
+  display: flex;
+  gap: 10px;
+}
+.file-btn {
+  position: relative;
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+/* The real file input covers the button, so the tap lands on it directly (iOS opens the camera reliably that way). */
+.file-btn input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.file-btn.off {
+  opacity: 0.4;
+}
+.file-btn:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.guess-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+.guess-bar {
+  height: 10px;
+  background: var(--well);
+  box-shadow: var(--frame-sm);
+}
+.guess-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 200ms steps(4);
+}
+.hint.warn {
+  color: var(--danger);
 }
 
 /* Scanner */
@@ -1848,6 +1945,28 @@ h3 {
 }
 .dayplan-food {
   gap: 12px;
+}
+/* The planned meal opens its recipe. */
+button.dayplan-food {
+  width: 100%;
+  margin: 4px 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+button.dayplan-food .food-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.open-chev {
+  flex: none;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--accent);
 }
 .px-icon {
   display: block;

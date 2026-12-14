@@ -44,3 +44,21 @@ prep-salmon-sweet-potato.jpg  https://unsplash.com/photos/grilled-fish-cooked-ve
 prep-energy-bites.jpg  https://unsplash.com/photos/a-wooden-bowl-filled-with-nuts-next-to-a-jar-of-nuts-LKr0kSqMAEE
 prep-beefy-mac.jpg  https://unsplash.com/photos/a-bowl-of-macaroni-and-cheese-Vkx_ZpQwQgE
 prep-shrimp-stir-fry.jpg  https://unsplash.com/photos/close-up-of-cooked-shrimp-with-vegetables-on-a-plate-eddhX4ydTrQ
+Added 2026-12-14 (same license, same size):
+cottage-egg-toast.jpg  https://unsplash.com/photos/a-piece-of-bread-topped-with-scrambled-eggs-on-a-white-plate-2PuGJE8n5Eo
+protein-french-toast.jpg  https://unsplash.com/photos/toast-bread-with-blueberry-on-black-plate-zcUgjyqEwe8
+breakfast-quesadilla.jpg  https://unsplash.com/photos/a-quesadilla-cut-in-half-on-a-red-and-white-checkered-paper-NTZpME8URX8
+chicken-avocado-wrap.jpg  https://unsplash.com/photos/a-wrap-and-salad-on-a-white-plate--KLZWBqfq6c
+tuna-rice-bowl.jpg  https://unsplash.com/photos/a-colorful-poke-bowl-with-tuna-avocado-and-edamame-ounjBTyK6VY
+chicken-quesadilla.jpg  https://unsplash.com/photos/a-plate-topped-with-a-quesadilla-cut-in-half-_BW-YmENFcM
+smash-burger-tacos.jpg  https://unsplash.com/photos/three-tacos-with-meat-lettuce-and-sauce-on-a-white-plate-oDC_9Uq1los
+steak-bites-rice.jpg  https://unsplash.com/photos/savory-rice-dish-topped-with-sliced-steak-and-rosemary-GQUaxuzvsBo
+cottage-alfredo.jpg  https://unsplash.com/photos/creamy-fettuccine-pasta-with-herbs-and-pine-nuts-5_5tjqjKNAI
+bbq-chicken-sweet-potato.jpg  https://unsplash.com/photos/a-white-plate-topped-with-meat-and-potatoes-Xm7VDGuvwqg
+pbj-shake.jpg  https://unsplash.com/photos/a-banana-smoothie-in-a-glass-next-to-a-plate-of-sliced-bananas-JfWhrxbmF-U
+prep-yogurt-bark.jpg  https://unsplash.com/photos/blue-ceramic-bowl-with-red-and-black-berries-VbzijxA1Nnw
+prep-burrito-bowls.jpg  https://unsplash.com/photos/a-bowl-of-rice-chickpeas-and-salad-with-meat-g7WrssBb1Ak
+prep-sweet-soy-beef.jpg  https://unsplash.com/photos/a-bowl-of-beef-and-broccoli-with-white-rice-BA2UZ6w8JfY
+prep-sheet-pan-chicken.jpg  https://unsplash.com/photos/chicken-dinner-with-salad-and-potatoes-BiVhvEWbJM4
+prep-tuna-pasta-salad.jpg  https://unsplash.com/photos/tortellini-salad-with-tomatoes-ham-and-basil-y3oQNH6E9HU
+prep-greek-chicken-bowls.jpg  https://unsplash.com/photos/spicy-chicken-and-rice-bowl-with-cucumber-and-onion-KnIeqQyEi2E

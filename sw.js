@@ -3,6 +3,8 @@ const VERSION = '__VERSION__';
 const ASSETS = __ASSETS__;
 const PREFIX = 'munch-meter-';
 const CACHE = `${PREFIX}${VERSION}`;
+// The photo food model and its engine (src/ui/photoModel.ts): downloaded once, on request, and kept across updates.
+const MODEL_CACHE = `${PREFIX}model`;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', ...ASSETS])).then(() => self.skipWaiting()));
@@ -12,7 +14,7 @@ self.addEventListener('activate', (e) => {
   // Delete only this app's old caches: other apps on the same github.io site share this cache storage.
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE && k !== MODEL_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

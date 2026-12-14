@@ -204,6 +204,18 @@ export const ICON = {
     'y........y',
     'yyy....yyy',
   ],
+  camera: [
+    '..kkkk....',
+    '.kmhhmk...',
+    'kkkkkkkkkk',
+    'kmhmkkmmrk',
+    'kmmkuukmmk',
+    'kmkuwuukmk',
+    'kmkuuuukmk',
+    'kmmkuukmmk',
+    'kmmmkkmmmk',
+    'kkkkkkkkkk',
+  ],
   glass: [
     '..yyyy....',
     '.yYwwwy...',

@@ -1,7 +1,7 @@
 // Today: the calorie ring, quick actions, macros, supplements and each meal's entries.
 import { useEffect, useRef, useState } from 'react';
 import { addDays, dayKey, niceDay } from '../logic/dates';
-import { cloneEntries, MEALS, nudgeEntry, reserve, savableItems, streak, totals, uid, type Entry, type Meal } from '../logic/foods';
+import { cloneEntries, MEALS, nudgeEntry, reserve, savableItems, streak, suppStreak, totals, uid, type Entry, type Meal } from '../logic/foods';
 import { weekSummary } from '../logic/summary';
 import { fmtServings } from '../logic/units';
 import { useLog, useRecipes, useSupplements, useSuppLog, useTargets } from '../state';
@@ -27,7 +27,7 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
   const [supps] = useSupplements();
   const [suppLog, setSuppLog] = useSuppLog();
   const t = useTargets();
-  const [adding, setAdding] = useState<{ meal: Meal; scan?: boolean } | null>(null);
+  const [adding, setAdding] = useState<{ meal: Meal; scan?: boolean; photo?: boolean } | null>(null);
   const [editing, setEditing] = useState<Entry | null>(null);
   const [mealMenu, setMealMenu] = useState<Meal | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
@@ -98,6 +98,10 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
           <Icon name="scan" size={22} />
           Scan
         </button>
+        <button className="action" onClick={() => setAdding({ meal: nowMeal, photo: true })}>
+          <Icon name="camera" size={22} />
+          Photo
+        </button>
         <button className="action" onClick={() => setAdding({ meal: nowMeal })}>
           <Icon name="glass" size={22} />
           Search
@@ -123,16 +127,29 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
       </section>
 
       {supps.length > 0 && (
-        <section className="supps" aria-label="Supplements">
+        <section className="card supps" aria-label="Supplements">
           {supps.map((s) => {
             const on = taken.includes(s.id);
+            const run = suppStreak(suppLog, s.id, date, addDays);
+            const when = date === today ? 'today' : 'this day';
             return (
-              <button key={s.id} className={`supp ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => toggleSupp(s.id)}>
-                <span className="tick" aria-hidden="true">
-                  <Icon name="potion" size={18} />
+              <button key={s.id} className={`supp ${on ? 'on' : ''}`} role="checkbox" aria-checked={on} onClick={() => toggleSupp(s.id)}>
+                <span className="px-slot small" aria-hidden="true">
+                  <Icon name="potion" size={20} />
                 </span>
-                {s.name}
-                {s.dose && <em>{s.dose}</em>}
+                <span className="supp-text">
+                  <span className="supp-name">
+                    {s.name}
+                    {s.dose && <em> · {s.dose}</em>}
+                  </span>
+                  <span className="supp-sub">
+                    {on ? `Taken ${when}` : `Not taken ${when}`}
+                    {run > 1 ? ` · ${run}-day streak` : ''}
+                  </span>
+                </span>
+                <span className="supp-box" aria-hidden="true">
+                  {on ? '✓' : ''}
+                </span>
               </button>
             );
           })}
@@ -230,7 +247,7 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
         </div>
       )}
 
-      {adding && <AddFood date={date} meal={adding.meal} startScan={adding.scan} onClose={() => setAdding(null)} />}
+      {adding && <AddFood date={date} meal={adding.meal} startScan={adding.scan} startPhoto={adding.photo} onClose={() => setAdding(null)} />}
       {mealMenu && (
         <MealSheet
           date={date}

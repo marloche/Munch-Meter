@@ -6,7 +6,7 @@ import { dayKey } from '../logic/dates';
 import { entryFrom, MEALS, scale, totals, uid, type Food, type Meal } from '../logic/foods';
 import { coveredGroups, ingredientName, matchRecipe, rankByPantry, usesGroup, type Match } from '../logic/pantry';
 import { openSlots, planDay, type Candidate } from '../logic/planner';
-import { recipeFoodId } from '../logic/recipes';
+import { recipeFoodId, type Recipe } from '../logic/recipes';
 import { fmtServings } from '../logic/units';
 import { libraryFoodId, useAllFoods, useDayPlan, useLog, usePantry, usePlan, useRecipes, useTargets, type DayPlanMeal } from '../state';
 import { fmt, fmt1, Seg, Sheet, Stepper } from './bits';
@@ -129,7 +129,13 @@ function Ideas({ goPantry, using, clearUsing }: { goPantry: () => void; using: s
   );
 }
 
-function RecipeSheet({ idea, onClose }: { idea: Idea; onClose: () => void }) {
+/** A meal from Plan my day: its Log button logs the planned servings and ticks the plan row. */
+interface Planned {
+  label: string;
+  onLog: () => void;
+}
+
+function RecipeSheet({ idea, onClose, planned }: { idea: Idea; onClose: () => void; planned?: Planned }) {
   const { r, food } = idea;
   const { byId } = useAllFoods();
   const [pantry] = usePantry();
@@ -193,16 +199,68 @@ function RecipeSheet({ idea, onClose }: { idea: Idea; onClose: () => void }) {
           Add batch to my prep plan
         </button>
       )}
-      <div className="log-box">
-        <div className="row center">
-          <Stepper label="servings" value={servings} onChange={setServings} />
-          <span className="muted">servings · {fmt(t.kcal)} kcal</span>
-        </div>
-        <Seg label="Meal" value={meal} onChange={setMeal} options={MEALS.map((m) => ({ id: m.id, label: m.label }))} />
-        <button className="btn primary wide" onClick={log}>
-          Log {fmtServings(servings)} serving{servings === 1 ? '' : 's'} today
+      {planned ? (
+        <button
+          className="btn primary wide"
+          onClick={() => {
+            planned.onLog();
+            onClose();
+          }}
+        >
+          {planned.label}
         </button>
-      </div>
+      ) : (
+        <div className="log-box">
+          <div className="row center">
+            <Stepper label="servings" value={servings} onChange={setServings} />
+            <span className="muted">servings · {fmt(t.kcal)} kcal</span>
+          </div>
+          <Seg label="Meal" value={meal} onChange={setMeal} options={MEALS.map((m) => ({ id: m.id, label: m.label }))} />
+          <button className="btn primary wide" onClick={log}>
+            Log {fmtServings(servings)} serving{servings === 1 ? '' : 's'} today
+          </button>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+/** One of my own recipes (Prep, Recipes) picked by the planner: what goes in it. */
+function OwnRecipeSheet({ recipe, food, onClose, planned }: { recipe: Recipe; food: Food; onClose: () => void; planned?: Planned }) {
+  const { byId } = useAllFoods();
+  return (
+    <Sheet title={recipe.name} onClose={onClose}>
+      <p className="food-sub">
+        My recipe · batch of {recipe.yields} servings · per serving {fmt(food.kcal)} kcal, {fmt1(food.protein)} g protein
+      </p>
+      <h3 className="list-head">Ingredients (whole batch)</h3>
+      <ul className="ingredient-check">
+        {recipe.items.map((it) => {
+          const f = byId.get(it.foodId);
+          return (
+            <li key={it.foodId}>
+              <span className="mark" aria-hidden="true">
+                ·
+              </span>
+              <span>
+                {f?.name ?? 'Missing food'} <span className="muted">· {fmtServings(it.servings)} × {f?.serving}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="hint">Edit it in Prep, Recipes.</p>
+      {planned && (
+        <button
+          className="btn primary wide"
+          onClick={() => {
+            planned.onLog();
+            onClose();
+          }}
+        >
+          {planned.label}
+        </button>
+      )}
     </Sheet>
   );
 }
@@ -222,6 +280,7 @@ function PlanMyDay() {
   const filled = new Set((log[today] ?? []).map((e) => e.meal));
   const current = plan && plan.date === today ? plan : null;
   const [pantryOnly, setPantryOnly] = useState(current?.pantryOnly ?? false);
+  const [viewing, setViewing] = useState<DayPlanMeal | null>(null);
 
   // Everything the planner may pick: recipe ideas (cook-now and prep servings) plus my own recipes for lunch and dinner.
   const candidates = useMemo<Candidate[]>(() => {
@@ -316,16 +375,19 @@ function PlanMyDay() {
                     {fmt(f.kcal * m.servings)} kcal · {fmt(f.protein * m.servings)} g P
                   </span>
                 </div>
-                <div className="row tight dayplan-food">
+                <button className="row tight dayplan-food" aria-label={`Open recipe: ${f.name}`} onClick={() => setViewing(m)}>
                   {m.foodId.startsWith('b:') ? <Photo id={m.foodId.slice(2)} size={48} /> : null}
-                  <div className="food-main">
+                  <span className="food-main">
                     <span className="food-name">{f.name}</span>
                     <span className="food-sub">
                       {fmtServings(m.servings)} serving{m.servings === 1 ? '' : 's'}
                       {PREP_IDS.has(m.foodId) ? ' from a prep batch' : ''}
                     </span>
-                  </div>
-                </div>
+                  </span>
+                  <span className="open-chev" aria-hidden="true">
+                    ›
+                  </span>
+                </button>
                 {m.logged ? (
                   <span className="logged-note">✓ Logged</span>
                 ) : (
@@ -343,6 +405,20 @@ function PlanMyDay() {
           })}
         </ul>
       )}
+      {viewing && <PlannedSheet meal={viewing} ideas={ideas} onLog={() => logMeal(viewing)} onClose={() => setViewing(null)} />}
     </>
   );
+}
+
+/** The recipe behind a planned meal: built-in recipes get the full sheet, my own recipes their ingredient list. */
+function PlannedSheet({ meal, ideas, onLog, onClose }: { meal: DayPlanMeal; ideas: Idea[]; onLog: () => void; onClose: () => void }) {
+  const { byId } = useAllFoods();
+  const [recipes] = useRecipes();
+  const f = byId.get(meal.foodId);
+  const planned = meal.logged ? undefined : { label: `Log ${fmtServings(meal.servings)} serving${meal.servings === 1 ? '' : 's'} to ${MEAL_LABEL[meal.slot]}`, onLog };
+  const idea = ideas.find((i) => i.food.id === meal.foodId);
+  if (idea) return <RecipeSheet idea={idea} onClose={onClose} planned={planned} />;
+  const own = recipes.find((r) => recipeFoodId(r) === meal.foodId);
+  if (own && f) return <OwnRecipeSheet recipe={own} food={f} onClose={onClose} planned={planned} />;
+  return null;
 }
