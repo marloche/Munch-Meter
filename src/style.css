@@ -62,36 +62,34 @@
   --r-lg: 0;
   color-scheme: dark;
 }
-@media (prefers-color-scheme: light) {
-  :root {
-    --paper: #e9dcbc;
-    --card: #f4e9cf;
-    --card-2: #ecdcb8;
-    --well: #fbf4e2;
-    --ink: #2a1a10;
-    --ink-2: #6a543c; /* 6:1 on card */
-    --line: rgba(42, 26, 16, 0.16);
-    --fill: rgba(42, 26, 16, 0.07);
-    --edge: #8a6a44;
-    --edge-hi: #fff6de;
-    --shadow: rgba(74, 46, 20, 0.45);
-    --accent: #8f2a17; /* oxblood: cream label on it 8:1 */
-    --accent-ink: #fff4dc;
-    --accent-deep: #5c1a0d;
-    --accent-soft: rgba(143, 42, 23, 0.1);
-    --gold: #a8761c;
-    --kcal: #b3262c;
-    --p: #2f7d4c;
-    --c: #6a46c2;
-    --f: #23649e;
-    --danger: #b3261e;
-    --title: #6e1f10;
-    --tick-off: rgba(42, 26, 16, 0.14);
-    --photo-tint: rgba(150, 100, 40, 0.2);
-    --bg-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .23 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
-    --bg-glow: radial-gradient(130% 90% at 50% 40%, transparent 55%, rgba(110, 70, 30, 0.22) 100%);
-    color-scheme: light;
-  }
+:root[data-theme='light'] {
+  --paper: #e9dcbc;
+  --card: #f4e9cf;
+  --card-2: #ecdcb8;
+  --well: #fbf4e2;
+  --ink: #2a1a10;
+  --ink-2: #6a543c; /* 6:1 on card */
+  --line: rgba(42, 26, 16, 0.16);
+  --fill: rgba(42, 26, 16, 0.07);
+  --edge: #8a6a44;
+  --edge-hi: #fff6de;
+  --shadow: rgba(74, 46, 20, 0.45);
+  --accent: #8f2a17; /* oxblood: cream label on it 8:1 */
+  --accent-ink: #fff4dc;
+  --accent-deep: #5c1a0d;
+  --accent-soft: rgba(143, 42, 23, 0.1);
+  --gold: #a8761c;
+  --kcal: #b3262c;
+  --p: #2f7d4c;
+  --c: #6a46c2;
+  --f: #23649e;
+  --danger: #b3261e;
+  --title: #6e1f10;
+  --tick-off: rgba(42, 26, 16, 0.14);
+  --photo-tint: rgba(150, 100, 40, 0.2);
+  --bg-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .23 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  --bg-glow: radial-gradient(130% 90% at 50% 40%, transparent 55%, rgba(110, 70, 30, 0.22) 100%);
+  color-scheme: light;
 }
 
 * {
@@ -483,10 +481,8 @@ h3 {
 .pip.over {
   fill: var(--gold);
 }
-@media (prefers-color-scheme: dark) {
-  .ring > svg {
-    filter: drop-shadow(0 0 5px rgba(229, 72, 77, 0.45));
-  }
+:root:not([data-theme='light']) .ring > svg {
+  filter: drop-shadow(0 0 5px rgba(229, 72, 77, 0.45));
 }
 .ring-inner {
   position: absolute;

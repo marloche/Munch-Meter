@@ -6,6 +6,17 @@
     <meta name="theme-color" content="#e9dcbc" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0d0a14" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="dark light" />
+    <script>
+      // Theme before the first paint (Me, Theme): auto follows the phone. src/ui/theme.ts keeps it in sync after.
+      (function () {
+        var t = "auto";
+        try {
+          t = JSON.parse(localStorage.getItem("munch-meter:settings") || "{}").theme || "auto";
+        } catch (e) {}
+        if (t === "auto") t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        document.documentElement.dataset.theme = t;
+      })();
+    </script>
     <meta name="description" content="Calorie and macro tracker for a lean bulk" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />

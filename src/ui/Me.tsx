@@ -187,6 +187,21 @@ export function Me() {
       </section>
 
       <section className="card form">
+        <h2>Theme</h2>
+        <Seg
+          label="Theme"
+          value={settings.theme ?? 'auto'}
+          onChange={(theme) => setSettings((s) => ({ ...s, theme }))}
+          options={[
+            { id: 'auto', label: 'Auto' },
+            { id: 'dark', label: 'Grimoire' },
+            { id: 'light', label: 'Parchment' },
+          ]}
+        />
+        <p className="hint">Auto follows your phone's light or dark mode. Grimoire is the dark obsidian look; Parchment is the light one.</p>
+      </section>
+
+      <section className="card form">
         <h2>Sound</h2>
         <label className="switch">
           <input type="checkbox" checked={settings.sound !== false} onChange={(e) => setSettings((s) => ({ ...s, sound: e.target.checked }))} />

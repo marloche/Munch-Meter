@@ -5,6 +5,7 @@ import { Cook, type CookView } from './Cook';
 import { Me } from './Me';
 import { Prep } from './Prep';
 import { useSoundCues } from './sound';
+import { useTheme } from './theme';
 import { Today } from './Today';
 import { Weight } from './Weight';
 
@@ -26,6 +27,7 @@ export function App() {
   const [cookView, setCookView] = useState<CookView>('plan');
   const nav = useRef<HTMLElement>(null);
   useSoundCues();
+  useTheme();
 
   // Bars that float above the tab bar (Pantry's) need its height, which grows with iOS text size.
   useEffect(() => {
