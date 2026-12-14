@@ -1,7 +1,9 @@
 // App state: one shared, persisted store per kind of data (see store.ts for the key prefix).
 import { useMemo } from 'react';
-import { sharedStored } from './store';
+import { load, save, sharedStored } from './store';
 import { STAPLES } from './data/staples';
+import { STARTER_PANTRY_IDS } from './data/pantry';
+import { upgradePantry } from './logic/pantry';
 import { STARTER_PLAN, STARTER_RECIPES } from './data/starters';
 import { LIBRARY } from './data/library';
 import { DEFAULT_PROFILE, computeTargets, type Profile } from './logic/targets';
@@ -36,8 +38,40 @@ export const usePrices = sharedStored<Record<string, Price>>('prices', {});
 export const useGroceryChecked = sharedStored<string[]>('grocery-checked', []);
 export const useCheckIns = sharedStored<CheckIn[]>('checkins', []);
 export const useSettings = sharedStored<{ budget: number }>('settings', { budget: 50 });
-/** Pantry group ids I have at home. */
+
+/** My starter pantry is added once per device; `open` keeps its Undo note showing until I close it. */
+export interface PantrySeed {
+  added: string[];
+  open: boolean;
+}
+
+// Runs before the pantry store loads: upgrade ids saved by older versions, then add my starter pantry the first time.
+const pantrySeed = ((): PantrySeed => {
+  const saved = load<string[] | null>('pantry', null);
+  const ids = upgradePantry(saved ?? []);
+  let seed = load<PantrySeed | null>('pantry-seed', null);
+  if (!seed) {
+    const added = STARTER_PANTRY_IDS.filter((id) => !ids.includes(id));
+    ids.push(...added);
+    seed = { added, open: added.length > 0 };
+    save('pantry-seed', seed);
+  }
+  if (!saved || ids.length !== saved.length || ids.some((id, i) => id !== saved[i])) save('pantry', ids);
+  return seed;
+})();
+
+/** Pantry ingredient ids I have at home (see data/pantry.ts); my own items are "c:<name>". */
 export const usePantry = sharedStored<string[]>('pantry', []);
+export const usePantrySeed = sharedStored<PantrySeed>('pantry-seed', pantrySeed);
+
+export interface GroceryExtra {
+  /** A pantry ingredient id, or "x:<uid>" for something typed in. */
+  id: string;
+  name: string;
+  done?: boolean;
+}
+/** Loose items on the grocery list, apart from what the prep plan needs. */
+export const useGroceryExtras = sharedStored<GroceryExtra[]>('grocery-extras', []);
 /** Servings last used per food, so the picker starts there. */
 export const useLastServings = sharedStored<Record<string, number>>('last-servings', {});
 

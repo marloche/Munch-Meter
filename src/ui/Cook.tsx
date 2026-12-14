@@ -1,15 +1,16 @@
 // Cook: what's in my pantry, what I can make with it, and a planned day that hits my targets.
 import { useEffect, useMemo, useState } from 'react';
 import { LIBRARY, type LibraryRecipe, type RecipeKind } from '../data/library';
-import { GROUP_OF, PANTRY_GROUPS } from '../data/pantry';
+import { GROUP_OF, INGREDIENT_BY_ID } from '../data/pantry';
 import { dayKey } from '../logic/dates';
 import { entryFrom, MEALS, scale, totals, uid, type Food, type Meal } from '../logic/foods';
-import { matchRecipe, rankByPantry, type Match } from '../logic/pantry';
+import { coveredGroups, ingredientName, matchRecipe, rankByPantry, usesGroup, type Match } from '../logic/pantry';
 import { openSlots, planDay, type Candidate } from '../logic/planner';
 import { recipeFoodId } from '../logic/recipes';
 import { fmtServings } from '../logic/units';
 import { libraryFoodId, useAllFoods, useDayPlan, useLog, usePantry, usePlan, useRecipes, useTargets, type DayPlanMeal } from '../state';
 import { fmt, fmt1, Seg, Sheet, Stepper } from './bits';
+import { Pantry } from './Pantry';
 import { Photo } from './pixel';
 
 export type CookView = 'ideas' | 'pantry' | 'plan';
@@ -17,6 +18,13 @@ const PREP_IDS = new Set(LIBRARY.filter((r) => r.kind === 'prep').map((r) => lib
 const MEAL_LABEL = Object.fromEntries(MEALS.map((m) => [m.id, m.label])) as Record<Meal, string>;
 
 export function Cook({ view, setView }: { view: CookView; setView: (v: CookView) => void }) {
+  // "Recipes with X", from a row in My pantry.
+  const [using, setUsing] = useState<string | null>(null);
+  const showIdeas = (id: string | null) => {
+    setUsing(id);
+    setView('ideas');
+    window.scrollTo(0, 0);
+  };
   return (
     <div className="page">
       <h1 className="page-title">Cook</h1>
@@ -30,42 +38,10 @@ export function Cook({ view, setView }: { view: CookView; setView: (v: CookView)
           { id: 'pantry', label: 'Pantry' },
         ]}
       />
-      {view === 'pantry' && <Pantry />}
-      {view === 'ideas' && <Ideas goPantry={() => setView('pantry')} />}
+      {view === 'pantry' && <Pantry goIdeas={() => showIdeas(null)} findRecipes={showIdeas} />}
+      {view === 'ideas' && <Ideas goPantry={() => setView('pantry')} using={using} clearUsing={() => setUsing(null)} />}
       {view === 'plan' && <PlanMyDay />}
     </div>
-  );
-}
-
-/* ---------- Pantry ---------- */
-
-function Pantry() {
-  const [pantry, setPantry] = usePantry();
-  const have = new Set(pantry);
-  const cats = [...new Set(PANTRY_GROUPS.map((g) => g.cat))];
-  const toggle = (id: string) => setPantry((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  return (
-    <>
-      <p className="hint">Tap what you have at home. Recipes count these as covered (any chicken counts as chicken).</p>
-      {cats.map((cat) => (
-        <section key={cat} className="card pantry-cat">
-          <h2>{cat}</h2>
-          <div className="chips">
-            {PANTRY_GROUPS.filter((g) => g.cat === cat).map((g) => (
-              <button key={g.id} className={`chip-btn ${have.has(g.id) ? 'on' : ''}`} aria-pressed={have.has(g.id)} onClick={() => toggle(g.id)}>
-                {have.has(g.id) ? '✓ ' : ''}
-                {g.name}
-              </button>
-            ))}
-          </div>
-        </section>
-      ))}
-      {pantry.length > 0 && (
-        <button className="btn ghost wide" onClick={() => setPantry(() => [])}>
-          Clear pantry ({pantry.length})
-        </button>
-      )}
-    </>
   );
 }
 
@@ -81,29 +57,42 @@ function useIdeas(): Idea[] {
   const { byId } = useAllFoods();
   const [pantry] = usePantry();
   return useMemo(() => {
-    const have = new Set(pantry);
+    const have = coveredGroups(pantry);
     return LIBRARY.map((r) => ({ r, food: byId.get(libraryFoodId(r.id))!, match: matchRecipe(r, have) })).filter((x) => x.food);
   }, [byId, pantry]);
 }
 
-function Ideas({ goPantry }: { goPantry: () => void }) {
+function Ideas({ goPantry, using, clearUsing }: { goPantry: () => void; using: string | null; clearUsing: () => void }) {
   const [pantry] = usePantry();
   const ideas = useIdeas();
   const [kind, setKind] = useState<RecipeKind>('daily');
   const [open, setOpen] = useState<Idea | null>(null);
-  const list = rankByPantry(ideas.filter((i) => i.r.kind === kind));
+  const group = using ? INGREDIENT_BY_ID.get(using)?.covers : undefined;
+  // Recipes with one ingredient show cook-now and prep together; otherwise the switch picks.
+  const list = rankByPantry(ideas.filter((i) => (group ? usesGroup(i.r, group) : i.r.kind === kind)));
   const ready = list.filter((i) => i.match.missing.length === 0).length;
   return (
     <>
-      <Seg
-        label="Recipe type"
-        value={kind}
-        onChange={setKind}
-        options={[
-          { id: 'daily', label: 'Cook now' },
-          { id: 'prep', label: 'Meal prep' },
-        ]}
-      />
+      {using ? (
+        <div className="using">
+          <span>
+            Recipes with <b>{ingredientName(using)}</b>
+          </span>
+          <button className="btn ghost" onClick={clearUsing}>
+            Show all
+          </button>
+        </div>
+      ) : (
+        <Seg
+          label="Recipe type"
+          value={kind}
+          onChange={setKind}
+          options={[
+            { id: 'daily', label: 'Cook now' },
+            { id: 'prep', label: 'Meal prep' },
+          ]}
+        />
+      )}
       {pantry.length === 0 ? (
         <button className="card empty-cta" onClick={goPantry}>
           <b>Tell me what's at home</b>
@@ -150,7 +139,7 @@ function RecipeSheet({ idea, onClose }: { idea: Idea; onClose: () => void }) {
   const [servings, setServings] = useState(1);
   const [meal, setMeal] = useState<Meal>(r.slot);
   const [done, setDone] = useState('');
-  const have = new Set(pantry);
+  const have = useMemo(() => coveredGroups(pantry), [pantry]);
   const t = scale(food, servings);
 
   const log = () => {

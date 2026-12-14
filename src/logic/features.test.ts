@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STAPLES } from '../data/staples';
 import { LIBRARY } from '../data/library';
-import { GROUP_OF, PANTRY_GROUPS } from '../data/pantry';
+import { GROUP_OF, MATCH_GROUPS } from '../data/pantry';
 import { matchRecipe, rankByPantry } from './pantry';
 import { fitServings, openSlots, planDay, score, type Candidate } from './planner';
 import { recipeToFood } from './recipes';
@@ -23,7 +23,7 @@ function seeded(seed = 7) {
 
 describe('pantry and recipe library', () => {
   it('only points at real built-in foods', () => {
-    for (const g of PANTRY_GROUPS) for (const f of g.foods) expect(foods.has(f), `${g.name}: ${f}`).toBe(true);
+    for (const g of MATCH_GROUPS) for (const f of g.foods) expect(foods.has(f), `${g.name}: ${f}`).toBe(true);
     for (const r of LIBRARY) for (const it of r.items) expect(foods.has(it.foodId), `${r.name}: ${it.foodId}`).toBe(true);
     expect(new Set(LIBRARY.map((r) => r.id)).size).toBe(LIBRARY.length);
   });

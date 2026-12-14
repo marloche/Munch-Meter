@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from './pixel';
 import { dayKey } from '../logic/dates';
 import { Cook, type CookView } from './Cook';
@@ -23,6 +23,16 @@ export function App() {
   const [tab, setTab] = useState<Tab>('today');
   const [date, setDate] = useState(dayKey());
   const [cookView, setCookView] = useState<CookView>('plan');
+  const nav = useRef<HTMLElement>(null);
+
+  // Bars that float above the tab bar (Pantry's) need its height, which grows with iOS text size.
+  useEffect(() => {
+    const el = nav.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--tabbar-h', `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Coming back to the app on a new day jumps to the new day.
   useEffect(() => {
@@ -57,7 +67,7 @@ export function App() {
         {tab === 'prep' && <Prep />}
         {tab === 'me' && <Me />}
       </main>
-      <nav className="tabs" aria-label="Sections">
+      <nav className="tabs" aria-label="Sections" ref={nav}>
         {TABS.map((t) => (
           <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
             <span className="px-slot">

@@ -43,6 +43,8 @@ export function Me() {
         if (k.startsWith(PREFIX)) localStorage.removeItem(k);
       }
       for (const [k, v] of Object.entries(json.data)) localStorage.setItem(PREFIX + k, JSON.stringify(v));
+      // A backup from before the starter pantry existed: keep it exactly as saved, don't add the starter items on reload.
+      if (!('pantry-seed' in json.data)) localStorage.setItem(`${PREFIX}pantry-seed`, JSON.stringify({ added: [], open: false }));
       location.reload();
     } catch {
       setMsg("That file isn't a Munch Meter backup.");

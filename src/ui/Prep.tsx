@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react';
 import { uid, type Food } from '../logic/foods';
 import { batchTotals, groceryList, lineCost, planTotals, recipeFoodId, type Recipe } from '../logic/recipes';
 import { fmtServings, lbOz } from '../logic/units';
-import { useAllFoods, useGroceryChecked, usePlan, usePrices, useRecipes, useSettings, useTargets } from '../state';
+import { findIngredient, ingredientName } from '../logic/pantry';
+import { useAllFoods, useGroceryChecked, useGroceryExtras, usePlan, usePrices, useRecipes, useSettings, useTargets } from '../state';
 import { AddFood } from './AddFood';
 import { fmt, fmt1, NumField, num, Seg, Sheet, Stepper } from './bits';
 
@@ -115,9 +116,19 @@ function Groceries() {
   const [plan] = usePlan();
   const { byId, recipeMap } = useMaps();
   const [checked, setChecked] = useGroceryChecked();
+  const [extras, setExtras] = useGroceryExtras();
+  const [extra, setExtra] = useState('');
   const [prices, setPrices] = usePrices();
   const [settings] = useSettings();
   const [pricing, setPricing] = useState<string | null>(null);
+  const addExtra = () => {
+    const name = extra.trim();
+    if (!name) return;
+    // A pantry item keeps its id, so its cart button in My pantry shows it's on the list.
+    const id = findIngredient(name) ?? `x:${uid()}`;
+    setExtras((prev) => (prev.some((x) => x.id === id) ? prev : [...prev, { id, name: id.startsWith('x:') ? name : ingredientName(id) }]));
+    setExtra('');
+  };
   const lines = groceryList(plan, recipeMap, byId);
   const costs = lines.map((l) => lineCost(l, prices[l.foodId]));
   const total = costs.reduce((s, c) => s + (c?.cost ?? 0), 0);
@@ -169,8 +180,54 @@ function Groceries() {
         })}
       </ul>
       {lines.length === 0 && <p className="empty">The list fills in from your plan.</p>}
-      {checked.length > 0 && (
-        <button className="btn ghost wide" onClick={() => setChecked(() => [])}>
+
+      <h3 className="list-head">Extras</h3>
+      <form
+        className="row extra-add"
+        onSubmit={(e) => {
+          e.preventDefault();
+          addExtra();
+        }}
+      >
+        <input className="search" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="Add an item" aria-label="Add an item to the grocery list" enterKeyHint="done" />
+        <button className="btn" type="submit" disabled={!extra.trim()}>
+          Add
+        </button>
+      </form>
+      {extras.length > 0 ? (
+        <ul className="grocery">
+          {extras.map((x) => (
+            <li key={x.id} className={x.done ? 'done' : ''}>
+              <button
+                className="check"
+                role="checkbox"
+                aria-checked={!!x.done}
+                aria-label={x.name}
+                onClick={() => setExtras((prev) => prev.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)))}
+              >
+                {x.done ? '✓' : ''}
+              </button>
+              <div className="food-main">
+                <span className="food-name">{x.name}</span>
+              </div>
+              <button className="icon-btn small" aria-label={`Remove ${x.name}`} onClick={() => setExtras((prev) => prev.filter((y) => y.id !== x.id))}>
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="hint">Anything else to buy. The cart button in Cook, Pantry, My pantry adds here too.</p>
+      )}
+
+      {(checked.length > 0 || extras.some((x) => x.done)) && (
+        <button
+          className="btn ghost wide"
+          onClick={() => {
+            setChecked(() => []);
+            setExtras((prev) => prev.filter((x) => !x.done));
+          }}
+        >
           Start a new shop
         </button>
       )}
