@@ -250,7 +250,7 @@ function Recipes() {
                   </span>
                 </span>
                 <span className="food-nums">
-                  <b>{fmt(t.kcal / r.yields)}</b> kcal/serving
+                  <span><b>{fmt(t.kcal / r.yields)}</b> kcal/serving</span>
                   <span>{fmt1(t.protein / r.yields)} g P</span>
                 </span>
               </button>

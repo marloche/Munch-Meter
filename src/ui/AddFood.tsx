@@ -24,7 +24,7 @@ export function FoodRow({ food, onClick, right }: { food: Food; onClick: () => v
           </span>
         </span>
         <span className="food-nums">
-          <b>{fmt(food.kcal)}</b> kcal
+          <span><b>{fmt(food.kcal)}</b> kcal</span>
           <span>{fmt1(food.protein)} g P</span>
         </span>
         {right}

@@ -31,7 +31,7 @@ export function MyFoods() {
                   </span>
                 </span>
                 <span className="food-nums">
-                  <b>{fmt(f.kcal)}</b> kcal
+                  <span><b>{fmt(f.kcal)}</b> kcal</span>
                   <span>{fmt1(f.protein)} g P</span>
                 </span>
               </button>

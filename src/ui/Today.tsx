@@ -6,6 +6,7 @@ import { weekSummary } from '../logic/summary';
 import { fmtServings } from '../logic/units';
 import { useLog, useRecipes, useSupplements, useSuppLog, useTargets } from '../state';
 import { fmt, fmt1, MacroBar, Mascot, MOOD_LABEL, moodFor, Ring, Seg, Sheet, Stepper } from './bits';
+import { Icon, MEAL_ICON } from './pixel';
 import { AddFood } from './AddFood';
 import { CheckInCard } from './CheckIn';
 
@@ -85,7 +86,7 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
           <div className="of">of {fmt(t.kcal)} kcal</div>
           <div className="left">{left >= 0 ? `${fmt(left)} kcal to go` : `${fmt(-left)} kcal over target`}</div>
           <div className="mood-label">{MOOD_LABEL[mood]}</div>
-          {days > 1 && <div className="streak">{days} days logged in a row</div>}
+          {days > 1 && <div className="streak">Streak: {days} days logged in a row</div>}
         </div>
         <Ring value={sum.kcal} target={t.kcal}>
           <Mascot mood={mood} ratio={ratio} size={78} />
@@ -94,23 +95,16 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
 
       <section className="actions" aria-label="Quick actions">
         <button className="action" onClick={() => setAdding({ meal: nowMeal, scan: true })}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 8v8M11 8v8M14 8v8M17 8v8" />
-          </svg>
+          <Icon name="scan" size={22} />
           Scan
         </button>
         <button className="action" onClick={() => setAdding({ meal: nowMeal })}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="11" cy="11" r="6.5" />
-            <path d="M16 16l4 4" />
-          </svg>
+          <Icon name="glass" size={22} />
           Search
         </button>
         {date === today && (
           <button className="action" onClick={goPlan}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 6.5h14M5 12h14M5 17.5h8M17 15.5l1.5 2 3-3.5" />
-            </svg>
+            <Icon name="scroll" size={22} />
             Plan day
           </button>
         )}
@@ -135,7 +129,7 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
             return (
               <button key={s.id} className={`supp ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => toggleSupp(s.id)}>
                 <span className="tick" aria-hidden="true">
-                  {on ? '✓' : ''}
+                  <Icon name="potion" size={18} />
                 </span>
                 {s.name}
                 {s.dose && <em>{s.dose}</em>}
@@ -153,8 +147,13 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
         return (
           <section key={m.id} className="card meal">
             <div className="meal-head">
-              <h2>{m.label}</h2>
-              <span className="muted">{items.length ? `${fmt(mt.kcal)} kcal · ${fmt(mt.protein)} g P` : ''}</span>
+              <span className="px-slot small">
+                <Icon name={MEAL_ICON[m.id]} size={20} />
+              </span>
+              <div className="meal-title">
+                <h2>{m.label}</h2>
+                {items.length > 0 && <span className="muted">{`${fmt(mt.kcal)} kcal · ${fmt(mt.protein)} g P`}</span>}
+              </div>
               <button className="icon-btn more" onClick={() => setMealMenu(m.id)} aria-label={`More for ${m.label}`}>
                 ···
               </button>
@@ -174,7 +173,9 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
                         </span>
                       </span>
                       <span className="food-nums">
-                        <b>{fmt(e.kcal)}</b> kcal
+                        <span>
+                          <b>{fmt(e.kcal)}</b> kcal
+                        </span>
                         <span>{fmt1(e.protein)} g P</span>
                       </span>
                     </button>

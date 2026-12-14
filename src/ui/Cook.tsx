@@ -10,6 +10,7 @@ import { recipeFoodId } from '../logic/recipes';
 import { fmtServings } from '../logic/units';
 import { libraryFoodId, useAllFoods, useDayPlan, useLog, usePantry, usePlan, useRecipes, useTargets, type DayPlanMeal } from '../state';
 import { fmt, fmt1, Seg, Sheet, Stepper } from './bits';
+import { Photo } from './pixel';
 
 export type CookView = 'ideas' | 'pantry' | 'plan';
 const PREP_IDS = new Set(LIBRARY.filter((r) => r.kind === 'prep').map((r) => libraryFoodId(r.id)));
@@ -117,6 +118,8 @@ function Ideas({ goPantry }: { goPantry: () => void }) {
         {list.map((i) => (
           <li key={i.r.id}>
             <button className="card idea" onClick={() => setOpen(i)}>
+              <Photo id={i.r.id} size={56} />
+              <span className="idea-body">
               <span className="idea-top">
                 <span className="food-name">{i.r.name}</span>
                 <span className={`badge ${i.match.missing.length ? '' : 'ok'}`}>
@@ -127,6 +130,7 @@ function Ideas({ goPantry }: { goPantry: () => void }) {
                 {fmt(i.food.kcal)} kcal · {fmt(i.food.protein)} g protein {i.r.kind === 'prep' ? `per serving · makes ${i.r.yields}` : ''} · {i.r.minutes} min
               </span>
               {pantry.length > 0 && i.match.missing.length > 0 && <span className="food-sub missing">Missing: {i.match.missing.join(', ')}</span>}
+              </span>
             </button>
           </li>
         ))}
@@ -165,6 +169,7 @@ function RecipeSheet({ idea, onClose }: { idea: Idea; onClose: () => void }) {
   return (
     <Sheet title={r.name} onClose={onClose}>
       {done && <div className="toast" role="status">{done}</div>}
+      <Photo id={r.id} size={144} className="hero-photo" />
       <p className="food-sub">
         {r.kind === 'prep' ? `Batch of ${r.yields} servings · ` : ''}
         {r.minutes} min · per serving {fmt(food.kcal)} kcal, {fmt1(food.protein)} g protein
@@ -305,7 +310,7 @@ function PlanMyDay() {
         <button className="btn primary wide" onClick={() => build()} disabled={!candidates.length || goal.kcal < 150}>
           {current ? 'Make a new plan' : 'Plan my day'}
         </button>
-        {goal.kcal < 150 && <p className="hint">You've hit today's target. Munch is full!</p>}
+        {goal.kcal < 150 && <p className="hint">Quest complete: today's target is hit. Munch is full!</p>}
         {pantryOnly && !candidates.length && <p className="hint">Nothing is fully covered by your pantry yet. Add a few staples or turn this off.</p>}
       </section>
 
@@ -322,12 +327,15 @@ function PlanMyDay() {
                     {fmt(f.kcal * m.servings)} kcal · {fmt(f.protein * m.servings)} g P
                   </span>
                 </div>
-                <div className="food-main">
-                  <span className="food-name">{f.name}</span>
-                  <span className="food-sub">
-                    {fmtServings(m.servings)} serving{m.servings === 1 ? '' : 's'}
-                    {PREP_IDS.has(m.foodId) ? ' from a prep batch' : ''}
-                  </span>
+                <div className="row tight dayplan-food">
+                  {m.foodId.startsWith('b:') ? <Photo id={m.foodId.slice(2)} size={48} /> : null}
+                  <div className="food-main">
+                    <span className="food-name">{f.name}</span>
+                    <span className="food-sub">
+                      {fmtServings(m.servings)} serving{m.servings === 1 ? '' : 's'}
+                      {PREP_IDS.has(m.foodId) ? ' from a prep batch' : ''}
+                    </span>
+                  </div>
                 </div>
                 {m.logged ? (
                   <span className="logged-note">✓ Logged</span>

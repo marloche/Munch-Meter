@@ -1,5 +1,6 @@
 // Small shared pieces: the Munch mascot, the calorie ring, bars, sheets, steppers.
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { ICON, munchRows, Pix } from './pixel';
 
 export const fmt = (n: number) => Math.round(n).toLocaleString();
 export const fmt1 = (n: number) => (Math.round(n * 10) / 10).toLocaleString();
@@ -13,107 +14,55 @@ export function moodFor(ratio: number): Mood {
   return 'stuffed';
 }
 export const MOOD_LABEL: Record<Mood, string> = {
-  starving: 'Munch is starving',
+  starving: 'Munch is starving. Feed it!',
   hungry: 'Munch is hungry',
   munching: 'Munch is munching',
-  full: 'Munch is full!',
-  stuffed: 'Munch is stuffed',
+  full: 'Quest complete: Munch is full!',
+  stuffed: 'Munch is stuffed. Rest, hero.',
 };
 
-// Colors are drawn into the SVG itself (not CSS), so the face looks the same everywhere, iPhone dark mode included.
-const INK = '#241d18';
-const RICE = '#fffcf7';
-const SHINE = '#ffffff';
-const BLUSH = '#e8896a';
-const FILL = '#c2491f';
-const RICE_PATH = 'M50 10 C56 10 60 14 64 21 L89 69 C95 81 88 91 75 91 L25 91 C12 91 5 81 11 69 L36 21 C40 14 44 10 50 10 Z';
-const line = { fill: 'none', stroke: INK, strokeWidth: 2.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
-
-function DotEyes({ look = 0 }: { look?: number }) {
-  return (
-    <g>
-      <circle cx={40} cy={55 + look} r={4.4} fill={INK} />
-      <circle cx={60} cy={55 + look} r={4.4} fill={INK} />
-      <circle cx={41.6} cy={53.4 + look} r={1.5} fill={SHINE} />
-      <circle cx={61.6} cy={53.4 + look} r={1.5} fill={SHINE} />
-    </g>
-  );
-}
-
 /**
- * Munch: a little rice ball that fills up as you eat.
- * The face goes starving, hungry, munching, full, stuffed; a soft fill line rises inside with today's calories.
+ * Munch: a pixel rice ball that fills up with gold as you eat.
+ * The face goes starving, hungry, munching, full, stuffed. When full, sparkles blink around it.
  */
 export function Mascot({ mood, size = 96, ratio }: { mood: Mood; size?: number; ratio?: number }) {
-  const clip = `munch-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const level = ratio === undefined ? 0 : Math.max(0, Math.min(1, ratio));
-  const top = 10 + (1 - level) * 81;
-  const face =
-    mood === 'starving' ? (
-      <g>
-        <path d="M33 47 l9 3.5" {...line} strokeWidth={2.4} />
-        <path d="M67 47 l-9 3.5" {...line} strokeWidth={2.4} />
-        <DotEyes look={1.5} />
-        <ellipse cx={50} cy={65} rx={4} ry={4.6} fill={INK} />
-      </g>
-    ) : mood === 'hungry' ? (
-      <g>
-        <DotEyes />
-        <ellipse cx={50} cy={66} rx={3} ry={3.6} fill={INK} />
-      </g>
-    ) : mood === 'munching' ? (
-      <g>
-        <DotEyes />
-        <path d="M44 63 q6 6.5 12 0" {...line} />
-      </g>
-    ) : mood === 'full' ? (
-      <g>
-        <path d="M35 56 q5 -6.5 10 0" {...line} />
-        <path d="M55 56 q5 -6.5 10 0" {...line} />
-        <path d="M42.5 62 q7.5 10 15 0 z" fill={INK} stroke={INK} strokeWidth={1.5} strokeLinejoin="round" />
-      </g>
-    ) : (
-      <g>
-        <path d="M36 51 l7 4 l-7 4" {...line} />
-        <path d="M64 51 l-7 4 l7 4" {...line} />
-        <path d="M42 66 q2 -3 4 0 t4 0 t4 0 t4 0" {...line} />
-      </g>
-    );
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true" className={`mascot mood-${mood}`}>
-      <defs>
-        <clipPath id={clip}>
-          <path d={RICE_PATH} />
-        </clipPath>
-      </defs>
-      <path d={RICE_PATH} fill={RICE} />
-      {ratio !== undefined && (
-        <rect className="m-fill" x={0} y={0} width={100} height={100} fill={FILL} fillOpacity={0.3} clipPath={`url(#${clip})`} style={{ transform: `translateY(${top}px)` }} />
+    <span className={`mascot mood-${mood}`} style={{ width: size, height: size }} aria-hidden="true">
+      <Pix rows={munchRows(mood, ratio)} size={size} />
+      {(mood === 'full' || mood === 'stuffed') && (
+        <>
+          <Pix rows={ICON.sparkle} size={Math.round(size / 5)} className="spark s1" />
+          <Pix rows={ICON.star} size={Math.round(size / 8)} className="spark s2" />
+          <Pix rows={ICON.sparkle} size={Math.round(size / 6)} className="spark s3" />
+        </>
       )}
-      <path d={RICE_PATH} fill="none" stroke={INK} strokeWidth={2.6} strokeLinejoin="round" />
-      <rect x={35} y={73} width={30} height={18} rx={2} fill={INK} />
-      <ellipse cx={30.5} cy={63} rx={5.2} ry={3.2} fill={BLUSH} fillOpacity={mood === 'full' || mood === 'stuffed' ? 0.75 : 0.45} />
-      <ellipse cx={69.5} cy={63} rx={5.2} ry={3.2} fill={BLUSH} fillOpacity={mood === 'full' || mood === 'stuffed' ? 0.75 : 0.45} />
-      {face}
-    </svg>
+    </span>
   );
 }
 
-/** Calorie ring around the mascot. Past 100% a second, darker lap shows the overflow. */
+const TICKS = 40;
+
+/** Calorie circle: 40 rune ticks light up red as you eat; past 100% they turn gold, one lap more. */
 export function Ring({ value, target, children }: { value: number; target: number; children?: ReactNode }) {
-  const r = 70;
-  const c = 2 * Math.PI * r;
   const ratio = target > 0 ? value / target : 0;
-  const first = Math.min(1, ratio);
-  const over = Math.min(1, Math.max(0, ratio - 1));
+  const lit = Math.round(Math.min(1, ratio) * TICKS);
+  const over = Math.round(Math.min(1, Math.max(0, ratio - 1)) * TICKS);
   return (
     <div className="ring" role="img" aria-label={`${fmt(value)} of ${fmt(target)} calories`}>
       <svg viewBox="0 0 160 160">
-        <circle cx="80" cy="80" r={r} className="ring-track" />
-        {first > 0 && <circle cx="80" cy="80" r={r} className="ring-fill" strokeDasharray={`${first * c} ${c}`} transform="rotate(-90 80 80)" />}
-        {over > 0 && (
-          <circle cx="80" cy="80" r={r} className="ring-over" strokeDasharray={`${over * c} ${c}`} transform="rotate(-90 80 80)" />
-        )}
+        <circle cx="80" cy="80" r="58" className="ring-rune" />
+        <circle cx="80" cy="80" r="76" className="ring-rune" />
+        {Array.from({ length: TICKS }, (_, i) => (
+          <rect
+            key={i}
+            x="77"
+            y="7"
+            width="6"
+            height="11"
+            className={i < over ? 'pip over' : i < lit ? 'pip on' : 'pip'}
+            transform={`rotate(${(i * 360) / TICKS} 80 80)`}
+          />
+        ))}
       </svg>
       <div className="ring-inner">{children}</div>
     </div>
