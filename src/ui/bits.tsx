@@ -4,56 +4,97 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 export const fmt = (n: number) => Math.round(n).toLocaleString();
 export const fmt1 = (n: number) => (Math.round(n * 10) / 10).toLocaleString();
 
-export type Mood = 'hungry' | 'munching' | 'happy' | 'stuffed';
+export type Mood = 'starving' | 'hungry' | 'munching' | 'full' | 'stuffed';
 export function moodFor(ratio: number): Mood {
-  if (ratio < 0.4) return 'hungry';
+  if (ratio < 0.2) return 'starving';
+  if (ratio < 0.55) return 'hungry';
   if (ratio < 0.9) return 'munching';
-  if (ratio <= 1.12) return 'happy';
+  if (ratio <= 1.12) return 'full';
   return 'stuffed';
 }
+export const MOOD_LABEL: Record<Mood, string> = {
+  starving: 'Munch is starving',
+  hungry: 'Munch is hungry',
+  munching: 'Munch is munching',
+  full: 'Munch is full!',
+  stuffed: 'Munch is stuffed',
+};
 
-/** Munch: a little rice ball. Its face follows how much of today's target is eaten. */
-export function Mascot({ mood, size = 96 }: { mood: Mood; size?: number }) {
-  const eyes =
-    mood === 'happy' ? (
-      <g className="m-line">
-        <path d="M35 55 q5 -6 10 0" />
-        <path d="M55 55 q5 -6 10 0" />
+// Colors are drawn into the SVG itself (not CSS), so the face looks the same everywhere, iPhone dark mode included.
+const INK = '#241d18';
+const RICE = '#fffcf7';
+const SHINE = '#ffffff';
+const BLUSH = '#e8896a';
+const FILL = '#c2491f';
+const RICE_PATH = 'M50 10 C56 10 60 14 64 21 L89 69 C95 81 88 91 75 91 L25 91 C12 91 5 81 11 69 L36 21 C40 14 44 10 50 10 Z';
+const line = { fill: 'none', stroke: INK, strokeWidth: 2.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+
+function DotEyes({ look = 0 }: { look?: number }) {
+  return (
+    <g>
+      <circle cx={40} cy={55 + look} r={4.4} fill={INK} />
+      <circle cx={60} cy={55 + look} r={4.4} fill={INK} />
+      <circle cx={41.6} cy={53.4 + look} r={1.5} fill={SHINE} />
+      <circle cx={61.6} cy={53.4 + look} r={1.5} fill={SHINE} />
+    </g>
+  );
+}
+
+/**
+ * Munch: a little rice ball that fills up as you eat.
+ * The face goes starving, hungry, munching, full, stuffed; a soft fill line rises inside with today's calories.
+ */
+export function Mascot({ mood, size = 96, ratio }: { mood: Mood; size?: number; ratio?: number }) {
+  const clip = `munch-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const level = ratio === undefined ? 0 : Math.max(0, Math.min(1, ratio));
+  const top = 10 + (1 - level) * 81;
+  const face =
+    mood === 'starving' ? (
+      <g>
+        <path d="M33 47 l9 3.5" {...line} strokeWidth={2.4} />
+        <path d="M67 47 l-9 3.5" {...line} strokeWidth={2.4} />
+        <DotEyes look={1.5} />
+        <ellipse cx={50} cy={65} rx={4} ry={4.6} fill={INK} />
       </g>
-    ) : mood === 'stuffed' ? (
-      <g className="m-line">
-        <path d="M36 51 l7 4 l-7 4" />
-        <path d="M64 51 l-7 4 l7 4" />
+    ) : mood === 'hungry' ? (
+      <g>
+        <DotEyes />
+        <ellipse cx={50} cy={66} rx={3} ry={3.6} fill={INK} />
       </g>
-    ) : (
-      <g className="m-ink">
-        <circle cx="40" cy="55" r="3.6" />
-        <circle cx="60" cy="55" r="3.6" />
-        <circle cx="41.3" cy="53.7" r="1.2" className="m-shine" />
-        <circle cx="61.3" cy="53.7" r="1.2" className="m-shine" />
-      </g>
-    );
-  const mouth =
-    mood === 'hungry' ? (
-      <ellipse cx="50" cy="65" rx="3" ry="3.6" className="m-ink" />
     ) : mood === 'munching' ? (
-      <path d="M45 63 q5 5 10 0" className="m-line" />
-    ) : mood === 'happy' ? (
-      <path d="M43 62 q7 9 14 0 z" className="m-ink" />
+      <g>
+        <DotEyes />
+        <path d="M44 63 q6 6.5 12 0" {...line} />
+      </g>
+    ) : mood === 'full' ? (
+      <g>
+        <path d="M35 56 q5 -6.5 10 0" {...line} />
+        <path d="M55 56 q5 -6.5 10 0" {...line} />
+        <path d="M42.5 62 q7.5 10 15 0 z" fill={INK} stroke={INK} strokeWidth={1.5} strokeLinejoin="round" />
+      </g>
     ) : (
-      <path d="M42 65 q2 -3 4 0 t4 0 t4 0 t4 0" className="m-line" />
+      <g>
+        <path d="M36 51 l7 4 l-7 4" {...line} />
+        <path d="M64 51 l-7 4 l7 4" {...line} />
+        <path d="M42 66 q2 -3 4 0 t4 0 t4 0 t4 0" {...line} />
+      </g>
     );
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true" className={`mascot mood-${mood}`}>
-      <path
-        className="m-rice"
-        d="M50 10 C56 10 60 14 64 21 L89 69 C95 81 88 91 75 91 L25 91 C12 91 5 81 11 69 L36 21 C40 14 44 10 50 10 Z"
-      />
-      <rect className="m-nori" x="35" y="73" width="30" height="18" rx="2" />
-      <ellipse className="m-blush" cx="31" cy="63" rx="5" ry="3" />
-      <ellipse className="m-blush" cx="69" cy="63" rx="5" ry="3" />
-      {eyes}
-      {mouth}
+      <defs>
+        <clipPath id={clip}>
+          <path d={RICE_PATH} />
+        </clipPath>
+      </defs>
+      <path d={RICE_PATH} fill={RICE} />
+      {ratio !== undefined && (
+        <rect className="m-fill" x={0} y={0} width={100} height={100} fill={FILL} fillOpacity={0.3} clipPath={`url(#${clip})`} style={{ transform: `translateY(${top}px)` }} />
+      )}
+      <path d={RICE_PATH} fill="none" stroke={INK} strokeWidth={2.6} strokeLinejoin="round" />
+      <rect x={35} y={73} width={30} height={18} rx={2} fill={INK} />
+      <ellipse cx={30.5} cy={63} rx={5.2} ry={3.2} fill={BLUSH} fillOpacity={mood === 'full' || mood === 'stuffed' ? 0.75 : 0.45} />
+      <ellipse cx={69.5} cy={63} rx={5.2} ry={3.2} fill={BLUSH} fillOpacity={mood === 'full' || mood === 'stuffed' ? 0.75 : 0.45} />
+      {face}
     </svg>
   );
 }

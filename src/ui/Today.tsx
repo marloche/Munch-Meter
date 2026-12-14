@@ -1,10 +1,11 @@
-// Today: the calorie ring, macros, supplements and each meal's entries.
-import { useState } from 'react';
+// Today: the calorie ring, quick actions, macros, supplements and each meal's entries.
+import { useEffect, useRef, useState } from 'react';
 import { addDays, dayKey, niceDay } from '../logic/dates';
-import { MEALS, reserve, streak, totals, type Entry, type Meal } from '../logic/foods';
+import { cloneEntries, MEALS, nudgeEntry, reserve, savableItems, streak, totals, uid, type Entry, type Meal } from '../logic/foods';
+import { weekSummary } from '../logic/summary';
 import { fmtServings } from '../logic/units';
-import { useLog, useSupplements, useSuppLog, useTargets } from '../state';
-import { fmt, fmt1, MacroBar, Mascot, moodFor, Ring, Seg, Sheet, Stepper } from './bits';
+import { useLog, useRecipes, useSupplements, useSuppLog, useTargets } from '../state';
+import { fmt, fmt1, MacroBar, Mascot, MOOD_LABEL, moodFor, Ring, Seg, Sheet, Stepper } from './bits';
 import { AddFood } from './AddFood';
 import { CheckInCard } from './CheckIn';
 
@@ -13,25 +14,55 @@ export function mealForNow(d = new Date()): Meal {
   return h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 21 ? 'dinner' : 'snacks';
 }
 
-export function Today({ date, setDate }: { date: string; setDate: (d: string) => void }) {
+const MEAL_LABEL = Object.fromEntries(MEALS.map((m) => [m.id, m.label])) as Record<Meal, string>;
+
+interface Undo {
+  msg: string;
+  revert?: () => void;
+}
+
+export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: string) => void; goPlan: () => void }) {
   const [log, setLog] = useLog();
   const [supps] = useSupplements();
   const [suppLog, setSuppLog] = useSuppLog();
   const t = useTargets();
-  const [adding, setAdding] = useState<Meal | null>(null);
+  const [adding, setAdding] = useState<{ meal: Meal; scan?: boolean } | null>(null);
   const [editing, setEditing] = useState<Entry | null>(null);
+  const [mealMenu, setMealMenu] = useState<Meal | null>(null);
+  const [undo, setUndo] = useState<Undo | null>(null);
+  const timer = useRef<number>(0);
   const today = dayKey();
   const entries = log[date] ?? [];
   const sum = totals(entries);
   const left = t.kcal - sum.kcal;
   const days = streak(log, today, addDays);
   const taken = suppLog[date] ?? [];
+  const ratio = t.kcal > 0 ? sum.kcal / t.kcal : 0;
+  const mood = moodFor(ratio);
+  const week = weekSummary(log, today, t.kcal);
+  const nowMeal = date === today ? mealForNow() : 'snacks';
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const say = (u: Undo) => {
+    setUndo(u);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setUndo(null), 6000);
+  };
+
+  const addTo = (day: string, add: Entry[]) => setLog((prev) => ({ ...prev, [day]: [...(prev[day] ?? []), ...add] }));
+  const removeIds = (day: string, ids: string[]) => setLog((prev) => ({ ...prev, [day]: (prev[day] ?? []).filter((e) => !ids.includes(e.id)) }));
 
   const toggleSupp = (id: string) =>
     setSuppLog((prev) => {
       const cur = prev[date] ?? [];
       return { ...prev, [date]: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] };
     });
+
+  const nudge = (kcal: number) => {
+    const e = nudgeEntry(kcal, nowMeal);
+    addTo(date, [e]);
+    say({ msg: `Added ${kcal} kcal to ${MEAL_LABEL[nowMeal]}`, revert: () => removeIds(date, [e.id]) });
+  };
 
   return (
     <div className="page">
@@ -53,11 +84,42 @@ export function Today({ date, setDate }: { date: string; setDate: (d: string) =>
           <div className="big">{fmt(sum.kcal)}</div>
           <div className="of">of {fmt(t.kcal)} kcal</div>
           <div className="left">{left >= 0 ? `${fmt(left)} kcal to go` : `${fmt(-left)} kcal over target`}</div>
+          <div className="mood-label">{MOOD_LABEL[mood]}</div>
           {days > 1 && <div className="streak">{days} days logged in a row</div>}
         </div>
         <Ring value={sum.kcal} target={t.kcal}>
-          <Mascot mood={moodFor(sum.kcal / t.kcal)} size={70} />
+          <Mascot mood={mood} ratio={ratio} size={78} />
         </Ring>
+      </section>
+
+      <section className="actions" aria-label="Quick actions">
+        <button className="action" onClick={() => setAdding({ meal: nowMeal, scan: true })}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 8v8M11 8v8M14 8v8M17 8v8" />
+          </svg>
+          Scan
+        </button>
+        <button className="action" onClick={() => setAdding({ meal: nowMeal })}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="M16 16l4 4" />
+          </svg>
+          Search
+        </button>
+        {date === today && (
+          <button className="action" onClick={goPlan}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 6.5h14M5 12h14M5 17.5h8M17 15.5l1.5 2 3-3.5" />
+            </svg>
+            Plan day
+          </button>
+        )}
+        <button className="action nudge" onClick={() => nudge(100)} aria-label="Add 100 calories">
+          +100
+        </button>
+        <button className="action nudge" onClick={() => nudge(250)} aria-label="Add 250 calories">
+          +250
+        </button>
       </section>
 
       <section className="card">
@@ -93,7 +155,10 @@ export function Today({ date, setDate }: { date: string; setDate: (d: string) =>
             <div className="meal-head">
               <h2>{m.label}</h2>
               <span className="muted">{items.length ? `${fmt(mt.kcal)} kcal · ${fmt(mt.protein)} g P` : ''}</span>
-              <button className="add-btn" onClick={() => setAdding(m.id)} aria-label={`Add food to ${m.label}`}>
+              <button className="icon-btn more" onClick={() => setMealMenu(m.id)} aria-label={`More for ${m.label}`}>
+                ···
+              </button>
+              <button className="add-btn" onClick={() => setAdding({ meal: m.id })} aria-label={`Add food to ${m.label}`}>
                 Add
               </button>
             </div>
@@ -121,18 +186,79 @@ export function Today({ date, setDate }: { date: string; setDate: (d: string) =>
         );
       })}
 
-      {adding && <AddFood date={date} meal={adding} onClose={() => setAdding(null)} />}
+      {date === today && week.daysLogged > 0 && (
+        <section className="card week" aria-label="Last 7 days">
+          <h2>Last 7 days</h2>
+          <div className="week-stats">
+            <div>
+              <b>{fmt(week.avgKcal)}</b>
+              <span>avg kcal</span>
+            </div>
+            <div>
+              <b>{fmt(week.avgProtein)} g</b>
+              <span>avg protein</span>
+            </div>
+            <div>
+              <b>
+                {week.daysHit}/{week.daysLogged}
+              </b>
+              <span>days on target</span>
+            </div>
+          </div>
+          <p className="hint">
+            {week.avgKcal >= t.kcal * 0.95
+              ? 'Averaging on target. That is how the scale moves.'
+              : `About ${fmt(t.kcal - week.avgKcal)} kcal a day short on average. A shake or a +250 nudge closes it.`}
+          </p>
+        </section>
+      )}
+
+      {undo && (
+        <div className="snack" role="status">
+          <span>{undo.msg}</span>
+          {undo.revert && (
+            <button
+              onClick={() => {
+                undo.revert!();
+                setUndo(null);
+              }}
+            >
+              Undo
+            </button>
+          )}
+        </div>
+      )}
+
+      {adding && <AddFood date={date} meal={adding.meal} startScan={adding.scan} onClose={() => setAdding(null)} />}
+      {mealMenu && (
+        <MealSheet
+          date={date}
+          meal={mealMenu}
+          onClose={() => setMealMenu(null)}
+          onDone={(u) => {
+            setMealMenu(null);
+            say(u);
+          }}
+        />
+      )}
       {editing && (
         <EntrySheet
           entry={editing}
+          date={date}
           onClose={() => setEditing(null)}
-          onSave={(e) => {
-            setLog((prev) => ({ ...prev, [date]: (prev[date] ?? []).map((x) => (x.id === e.id ? e : x)) }));
+          onSave={(e, day) => {
+            if (day === date) setLog((prev) => ({ ...prev, [date]: (prev[date] ?? []).map((x) => (x.id === e.id ? e : x)) }));
+            else {
+              setLog((prev) => ({ ...prev, [date]: (prev[date] ?? []).filter((x) => x.id !== e.id), [day]: [...(prev[day] ?? []), e] }));
+              say({ msg: `Moved to ${niceDay(day, today)}` });
+            }
             setEditing(null);
           }}
           onDelete={() => {
-            setLog((prev) => ({ ...prev, [date]: (prev[date] ?? []).filter((x) => x.id !== editing.id) }));
+            const gone = editing;
+            removeIds(date, [gone.id]);
             setEditing(null);
+            say({ msg: `Removed ${gone.name}`, revert: () => addTo(date, [gone]) });
           }}
         />
       )}
@@ -140,9 +266,94 @@ export function Today({ date, setDate }: { date: string; setDate: (d: string) =>
   );
 }
 
-function EntrySheet({ entry, onClose, onSave, onDelete }: { entry: Entry; onClose: () => void; onSave: (e: Entry) => void; onDelete: () => void }) {
+/** Per-meal actions: copy from yesterday, copy to today, save as a meal, clear. */
+function MealSheet({ date, meal, onClose, onDone }: { date: string; meal: Meal; onClose: () => void; onDone: (u: Undo) => void }) {
+  const [log, setLog] = useLog();
+  const [, setRecipes] = useRecipes();
+  const today = dayKey();
+  const items = (log[date] ?? []).filter((e) => e.meal === meal);
+  const yesterday = addDays(date, -1);
+  const prevItems = (log[yesterday] ?? []).filter((e) => e.meal === meal);
+  const savable = savableItems(items);
+  const [name, setName] = useState('');
+
+  const copy = (from: Entry[], to: string, label: string) => {
+    const add = cloneEntries(from, meal);
+    const ids = add.map((e) => e.id);
+    setLog((prev) => ({ ...prev, [to]: [...(prev[to] ?? []), ...add] }));
+    onDone({ msg: label, revert: () => setLog((prev) => ({ ...prev, [to]: (prev[to] ?? []).filter((e) => !ids.includes(e.id)) })) });
+  };
+
+  return (
+    <Sheet title={MEAL_LABEL[meal]} onClose={onClose}>
+      <div className="menu">
+        <button className="menu-item" disabled={!prevItems.length} onClick={() => copy(prevItems, date, `Copied ${prevItems.length} from ${niceDay(yesterday, today)}`)}>
+          <b>Copy from {niceDay(yesterday, today).toLowerCase()}</b>
+          <span>{prevItems.length ? `${prevItems.length} items · ${fmt(totals(prevItems).kcal)} kcal` : 'Nothing logged there'}</span>
+        </button>
+        {date !== today && (
+          <button className="menu-item" disabled={!items.length} onClick={() => copy(items, today, `Copied ${items.length} to today`)}>
+            <b>Eat this again today</b>
+            <span>{items.length ? `${items.length} items · ${fmt(totals(items).kcal)} kcal` : 'Nothing in this meal'}</span>
+          </button>
+        )}
+        <button
+          className="menu-item danger"
+          disabled={!items.length}
+          onClick={() => {
+            const ids = items.map((e) => e.id);
+            setLog((prev) => ({ ...prev, [date]: (prev[date] ?? []).filter((e) => !ids.includes(e.id)) }));
+            onDone({ msg: `Cleared ${MEAL_LABEL[meal].toLowerCase()}`, revert: () => setLog((prev) => ({ ...prev, [date]: [...(prev[date] ?? []), ...items] })) });
+          }}
+        >
+          <b>Clear this meal</b>
+          <span>You can undo for a few seconds</span>
+        </button>
+      </div>
+      <form
+        className="form save-meal"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!savable.length || !name.trim()) return;
+          setRecipes((prev) => [...prev, { id: uid(), name: name.trim(), yields: 1, items: savable }]);
+          onDone({ msg: `Saved “${name.trim()}”. Find it under Recipes when you add food.` });
+        }}
+      >
+        <h3 className="list-head">Save as a meal</h3>
+        <p className="hint">
+          {savable.length
+            ? 'One tap to log the whole thing next time.'
+            : 'Add foods first. Quick adds and recipes can’t go inside a saved meal.'}
+          {savable.length > 0 && savable.length < items.length ? ' Quick adds and recipes are left out.' : ''}
+        </p>
+        <div className="row">
+          <input aria-label="Meal name" placeholder="e.g. Usual breakfast" value={name} onChange={(e) => setName(e.target.value)} disabled={!savable.length} />
+          <button className="btn" disabled={!savable.length || !name.trim()}>
+            Save
+          </button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
+function EntrySheet({
+  entry,
+  date,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  entry: Entry;
+  date: string;
+  onClose: () => void;
+  onSave: (e: Entry, day: string) => void;
+  onDelete: () => void;
+}) {
   const [servings, setServings] = useState(entry.servings);
   const [meal, setMeal] = useState<Meal>(entry.meal);
+  const [day, setDay] = useState(date);
+  const today = dayKey();
   const next = { ...reserve(entry, servings), meal };
   return (
     <Sheet title={entry.name} onClose={onClose}>
@@ -172,12 +383,16 @@ function EntrySheet({ entry, onClose, onSave, onDelete }: { entry: Entry; onClos
           </div>
         </div>
         <Seg label="Meal" value={meal} onChange={setMeal} options={MEALS.map((m) => ({ id: m.id, label: m.label }))} />
+        <label className="field inline">
+          <span>Day</span>
+          <input type="date" value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value)} />
+        </label>
         <div className="row end">
           <button className="btn ghost danger" onClick={onDelete}>
             Remove
           </button>
-          <button className="btn primary" onClick={() => onSave(next)}>
-            Save
+          <button className="btn primary" onClick={() => onSave(next, day)}>
+            {day === date ? 'Save' : 'Move'}
           </button>
         </div>
       </div>

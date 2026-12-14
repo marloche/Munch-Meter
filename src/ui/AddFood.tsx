@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { entryFrom, MEALS, recentFoodIds, scale, searchFoods, uid, type Food, type Meal } from '../logic/foods';
 import { lookupBarcode, searchOnline } from '../logic/off';
 import { fmtServings, lbOz } from '../logic/units';
-import { useAllFoods, useCustomFoods, useFavorites, useLog } from '../state';
+import { useAllFoods, useCustomFoods, useFavorites, useLastServings, useLog } from '../state';
 import { fmt, fmt1, NumField, num, Seg, Sheet, Stepper } from './bits';
 import { FoodForm } from './FoodForm';
 import { Scanner } from './Scanner';
@@ -42,14 +42,17 @@ interface Props {
   onPick?: (food: Food, servings: number) => void;
   pickTitle?: string;
   noRecipes?: boolean;
+  /** Open straight on the camera. */
+  startScan?: boolean;
 }
 
-export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, pickTitle, noRecipes }: Props) {
+export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, pickTitle, noRecipes, startScan }: Props) {
   const { list, byId } = useAllFoods();
   const [log, setLog] = useLog();
   const [custom, setCustom] = useCustomFoods();
   const [favs, setFavs] = useFavorites();
-  const [view, setView] = useState<View>('browse');
+  const [lastServings, setLastServings] = useLastServings();
+  const [view, setView] = useState<View>(startScan ? 'scan' : 'browse');
   const [tab, setTab] = useState<Tab>('recent');
   const [query, setQuery] = useState('');
   const [chosen, setChosen] = useState<Food | null>(null);
@@ -76,7 +79,7 @@ export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, p
 
   const choose = (f: Food) => {
     setChosen(f);
-    setServings(1);
+    setServings(lastServings[f.id] ?? 1);
     setView('pick');
   };
 
@@ -88,6 +91,8 @@ export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, p
   const add = () => {
     if (!chosen) return;
     keep(chosen);
+    // Next time this food opens on the same amount.
+    if (!onPick) setLastServings((prev) => ({ ...prev, [chosen.id]: servings }));
     if (onPick) {
       onPick(chosen, servings);
       onClose();

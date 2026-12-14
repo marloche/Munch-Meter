@@ -3,10 +3,12 @@ import { useMemo } from 'react';
 import { sharedStored } from './store';
 import { STAPLES } from './data/staples';
 import { STARTER_PLAN, STARTER_RECIPES } from './data/starters';
+import { LIBRARY } from './data/library';
 import { DEFAULT_PROFILE, computeTargets, type Profile } from './logic/targets';
 import { latestWeight, weekAvg, type Weigh } from './logic/trend';
 import { dayKey } from './logic/dates';
 import type { Entry, Food } from './logic/foods';
+import type { PlannedMeal } from './logic/planner';
 import { recipeToFood, type PlanItem, type Price, type Recipe } from './logic/recipes';
 
 export interface Supplement {
@@ -34,6 +36,23 @@ export const usePrices = sharedStored<Record<string, Price>>('prices', {});
 export const useGroceryChecked = sharedStored<string[]>('grocery-checked', []);
 export const useCheckIns = sharedStored<CheckIn[]>('checkins', []);
 export const useSettings = sharedStored<{ budget: number }>('settings', { budget: 50 });
+/** Pantry group ids I have at home. */
+export const usePantry = sharedStored<string[]>('pantry', []);
+/** Servings last used per food, so the picker starts there. */
+export const useLastServings = sharedStored<Record<string, number>>('last-servings', {});
+
+export interface DayPlanMeal extends PlannedMeal {
+  id: string;
+  logged: boolean;
+}
+export interface DayPlan {
+  date: string;
+  pantryOnly: boolean;
+  meals: DayPlanMeal[];
+}
+export const useDayPlan = sharedStored<DayPlan | null>('day-plan', null);
+
+export const libraryFoodId = (id: string) => `b:${id}`;
 
 /** Every food the app knows: staples, my foods, saved online foods, and recipes. Keyed by id. */
 export function useAllFoods(): { list: Food[]; byId: Map<string, Food> } {
@@ -47,6 +66,11 @@ export function useAllFoods(): { list: Food[]; byId: Map<string, Food> } {
     const base = new Map(byId);
     for (const r of recipes) {
       const f = recipeToFood(r, base);
+      byId.set(f.id, f);
+    }
+    // Built-in recipe ideas are loggable like any food.
+    for (const r of LIBRARY) {
+      const f = recipeToFood(r, base, libraryFoodId(r.id), 'recipe ideas');
       byId.set(f.id, f);
     }
     return { list: [...byId.values()], byId };

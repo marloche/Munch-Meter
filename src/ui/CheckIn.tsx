@@ -22,7 +22,7 @@ export function CheckInCard({ always = false }: { always?: boolean }) {
   return (
     <section className={`card checkin kind-${s.kind}`} aria-label="Weekly check-in">
       <div className="checkin-head">
-        <Mascot mood={s.kind === 'down' ? 'stuffed' : s.kind === 'up' ? 'hungry' : 'happy'} size={44} />
+        <Mascot mood={s.kind === 'down' ? 'stuffed' : s.kind === 'up' ? 'hungry' : 'full'} size={44} />
         <div>
           <h3>Weekly check-in</h3>
           <p>{s.message}</p>

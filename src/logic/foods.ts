@@ -114,3 +114,20 @@ export function streak(log: Record<string, Entry[]>, today: string, addDays: (k:
   }
   return n;
 }
+
+/** Copies of entries with fresh ids (for copying a meal to another day), optionally moved to another meal. */
+export function cloneEntries(entries: Entry[], meal?: Meal): Entry[] {
+  return entries.map((e) => ({ ...e, id: uid(), ...(meal ? { meal } : {}) }));
+}
+
+/** Food ids a meal can be saved from: recipes can't go inside recipes, and quick adds have no food. */
+export function savableItems(entries: Entry[]): { foodId: string; servings: number }[] {
+  return entries
+    .filter((e): e is Entry & { foodId: string } => !!e.foodId && !e.foodId.startsWith('r:') && !e.foodId.startsWith('b:'))
+    .map((e) => ({ foodId: e.foodId, servings: e.servings }));
+}
+
+/** A "+100 kcal" style entry for when you ate something small and don't care what. */
+export function nudgeEntry(kcal: number, meal: Meal): Entry {
+  return { id: uid(), foodId: null, name: `Extra ${kcal} kcal`, meal, servings: 1, serving: 'quick add', kcal, protein: 0, carbs: 0, fat: 0 };
+}

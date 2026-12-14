@@ -5,6 +5,7 @@ import { uid } from '../logic/foods';
 import { feetIn } from '../logic/units';
 import { useProfile, useSettings, useSupplements, useTargets } from '../state';
 import { fmt, Mascot, NumField, num, Seg } from './bits';
+import { MyFoods } from './MyFoods';
 
 const PREFIX = 'munch-meter:';
 
@@ -54,7 +55,7 @@ export function Me() {
 
       <section className="card targets">
         <div className="row">
-          <Mascot mood="happy" size={56} />
+          <Mascot mood="full" size={56} />
           <div>
             <div className="big">
               {fmt(t.kcal)} <span>kcal a day</span>
@@ -175,6 +176,8 @@ export function Me() {
           Add supplement
         </button>
       </section>
+
+      <MyFoods />
 
       <section className="card form">
         <h2>Groceries</h2>

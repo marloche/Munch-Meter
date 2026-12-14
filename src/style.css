@@ -384,33 +384,11 @@ h3 {
   place-items: center;
 }
 
-/* Munch: ink line drawing on rice paper. */
-.mascot .m-rice {
-  fill: var(--rice);
-  stroke: #241d18;
-  stroke-width: 2.4;
+/* Munch: colors live in the SVG; CSS only moves it. */
+.mascot .m-fill {
+  transition: transform 700ms var(--ease);
 }
-.mascot .m-nori {
-  fill: #241d18;
-}
-.mascot .m-blush {
-  fill: #c2491f;
-  opacity: 0.28;
-}
-.mascot .m-ink {
-  fill: #241d18;
-}
-.mascot .m-shine {
-  fill: #fffcf7;
-}
-.mascot .m-line {
-  fill: none;
-  stroke: #241d18;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.mascot.mood-happy {
+.mascot.mood-full {
   animation: bob 3s var(--ease) infinite;
 }
 .mascot.mood-stuffed {
@@ -1074,4 +1052,306 @@ h3 {
 }
 .about a {
   color: var(--accent);
+}
+
+/* ---------- Today: mood, quick actions, undo bar, week ---------- */
+.mood-label {
+  margin-top: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.action {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition: transform 150ms var(--ease);
+}
+.action:active {
+  transform: translateY(1px) scale(0.985);
+  transition-duration: 90ms;
+}
+.action svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.action.nudge {
+  flex: 0.8 1 0;
+  font-family: var(--display);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+.icon-btn.more {
+  min-width: 40px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--ink-2);
+}
+.snack {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom) + 72px);
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 6px 6px 6px 16px;
+  border-radius: var(--r-md);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 500;
+  animation: snack-in 180ms var(--ease);
+}
+.snack span {
+  flex: 1;
+}
+.snack button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--accent);
+  font-weight: 700;
+}
+@keyframes snack-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.week h2 {
+  margin-bottom: 10px;
+}
+.week-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.week-stats div {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--fill);
+}
+.week-stats b {
+  font-family: var(--display);
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.week-stats span {
+  font-size: 0.75rem;
+  color: var(--ink-2);
+}
+.week .hint {
+  margin: 10px 0 0;
+}
+.menu {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 56px;
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+}
+.menu-item:last-child {
+  border-bottom: 0;
+}
+.menu-item span {
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+.menu-item.danger b {
+  color: var(--danger);
+}
+.menu-item:disabled {
+  opacity: 0.45;
+}
+.field.inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+.field.inline input {
+  flex: 1;
+}
+
+/* ---------- Cook ---------- */
+.pantry-cat h2 {
+  margin-bottom: 10px;
+}
+.empty-cta {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  color: var(--ink);
+  border-style: dashed;
+}
+.empty-cta span {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+.idea-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.idea {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  color: var(--ink);
+}
+.idea-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.badge.ok {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.food-sub.missing {
+  color: var(--accent);
+}
+.ingredient-check,
+.steps {
+  margin: 0 0 16px;
+  padding: 0;
+}
+.ingredient-check {
+  list-style: none;
+}
+.ingredient-check li {
+  display: flex;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.ingredient-check .mark {
+  width: 1.2em;
+  color: var(--ink-2);
+}
+.ingredient-check li.have .mark {
+  color: var(--accent);
+  font-weight: 700;
+}
+.ingredient-check em {
+  color: var(--ink-2);
+}
+.steps {
+  padding-left: 1.3em;
+}
+.steps li {
+  padding: 4px 0;
+}
+.log-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.dayplan-sum p {
+  margin: 0 0 12px;
+}
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-bottom: 12px;
+  font-size: 0.9375rem;
+}
+.switch input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}
+.dayplan-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dayplan-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dayplan-item .slot {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.dayplan-item.logged {
+  opacity: 0.6;
+}
+.logged-note {
+  font-weight: 600;
+  color: var(--accent);
+}
+.row.between {
+  justify-content: space-between;
+}
+.save-meal .row {
+  gap: 8px;
 }

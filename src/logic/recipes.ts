@@ -30,11 +30,11 @@ export function batchTotals(r: Recipe, foods: Map<string, Food>): Totals & { gra
 }
 
 /** A recipe as a loggable food: one serving = one share of the batch. */
-export function recipeToFood(r: Recipe, foods: Map<string, Food>): Food {
+export function recipeToFood(r: Recipe, foods: Map<string, Food>, id = recipeFoodId(r), cat = 'my recipes'): Food {
   const t = batchTotals(r, foods);
   const y = Math.max(1, r.yields);
   return {
-    id: recipeFoodId(r),
+    id,
     name: r.name,
     serving: `1 serving (1/${y} batch)`,
     grams: t.grams / y,
@@ -43,7 +43,7 @@ export function recipeToFood(r: Recipe, foods: Map<string, Food>): Food {
     carbs: t.carbs / y,
     fat: t.fat / y,
     source: 'recipe',
-    cat: 'my recipes',
+    cat,
   };
 }
 
