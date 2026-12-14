@@ -1,12 +1,12 @@
-// Writes the app icons as PNGs (Munch the rice ball on a peach square), using only Node built-ins.
+// Writes the app icons as PNGs (Munch the rice ball on a persimmon square), using only Node built-ins.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
-const BG = [0xff, 0xb4, 0x8f]; // peach
+const BG = [0xc2, 0x49, 0x1f]; // persimmon accent
 const RICE = [0xff, 0xfd, 0xf7];
-const NORI = [0x2e, 0x3a, 0x33];
-const INK = [0x3b, 0x2a, 0x2a];
-const BLUSH = [0xff, 0x9e, 0xa8];
+const NORI = [0x24, 0x1d, 0x18];
+const INK = [0x24, 0x1d, 0x18];
+const BLUSH = [0xf2, 0xb8, 0xa2];
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   let c = n;
