@@ -92,7 +92,7 @@ function Plan() {
       </ul>
       {plan.length === 0 && <p className="empty">Add recipes or foods you'll prep or buy this week.</p>}
       <button className="btn wide" onClick={() => setPicking(true)}>
-        ＋ Add recipe or food
+        Add recipe or food
       </button>
       {picking && (
         <AddFood
@@ -171,7 +171,7 @@ function Groceries() {
       {lines.length === 0 && <p className="empty">The list fills in from your plan.</p>}
       {checked.length > 0 && (
         <button className="btn ghost wide" onClick={() => setChecked(() => [])}>
-          Uncheck everything (new shop)
+          Start a new shop
         </button>
       )}
       {pricing && (
@@ -259,7 +259,7 @@ function Recipes() {
         })}
       </ul>
       <button className="btn wide" onClick={() => setEditing({ id: uid(), name: '', yields: 4, items: [] })}>
-        ＋ New recipe
+        New recipe
       </button>
       {editing && (
         <RecipeEditor
@@ -358,7 +358,7 @@ function RecipeEditor({ recipe, isNew, onClose, onSave, onDelete }: { recipe: Re
           })}
         </ul>
         <button className="btn wide" onClick={() => setPicking(true)}>
-          ＋ Add ingredient
+          Add ingredient
         </button>
       </div>
       {picking && (

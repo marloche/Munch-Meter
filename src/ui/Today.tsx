@@ -48,17 +48,16 @@ export function Today({ date, setDate }: { date: string; setDate: (d: string) =>
       </header>
 
       <section className="card hero">
-        <Ring value={sum.kcal} target={t.kcal}>
-          <Mascot mood={moodFor(sum.kcal / t.kcal)} size={74} />
-        </Ring>
         <div className="hero-nums">
-          <div className="big">
-            {fmt(sum.kcal)}
-            <span> / {fmt(t.kcal)} kcal</span>
-          </div>
-          <div className={`left ${left < 0 ? 'over' : ''}`}>{left >= 0 ? `${fmt(left)} to go` : `${fmt(-left)} over, nice surplus`}</div>
-          {days > 1 && <div className="streak">{days}-day logging streak</div>}
+          <div className="label">Calories eaten</div>
+          <div className="big">{fmt(sum.kcal)}</div>
+          <div className="of">of {fmt(t.kcal)} kcal</div>
+          <div className="left">{left >= 0 ? `${fmt(left)} kcal to go` : `${fmt(-left)} kcal over target`}</div>
+          {days > 1 && <div className="streak">{days} days logged in a row</div>}
         </div>
+        <Ring value={sum.kcal} target={t.kcal}>
+          <Mascot mood={moodFor(sum.kcal / t.kcal)} size={70} />
+        </Ring>
       </section>
 
       <section className="card">
@@ -95,7 +94,7 @@ export function Today({ date, setDate }: { date: string; setDate: (d: string) =>
               <h2>{m.label}</h2>
               <span className="muted">{items.length ? `${fmt(mt.kcal)} kcal · ${fmt(mt.protein)} g P` : ''}</span>
               <button className="add-btn" onClick={() => setAdding(m.id)} aria-label={`Add food to ${m.label}`}>
-                +
+                Add
               </button>
             </div>
             {items.length > 0 && (

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { dayKey } from '../logic/dates';
 import { Me } from './Me';
 import { Prep } from './Prep';
@@ -6,11 +6,38 @@ import { Today } from './Today';
 import { Weight } from './Weight';
 
 type Tab = 'today' | 'weight' | 'prep' | 'me';
-const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: 'today', label: 'Today', icon: '◉' },
-  { id: 'weight', label: 'Weight', icon: '⚖' },
-  { id: 'prep', label: 'Prep', icon: '☰' },
-  { id: 'me', label: 'Me', icon: '☺' },
+// Simple 24px line icons, drawn with the tab bar's stroke style.
+const ICONS: Record<Tab, ReactElement> = {
+  today: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5" />
+    </svg>
+  ),
+  weight: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3.5" y="4" width="17" height="16" rx="4" />
+      <path d="M8.5 10a4.5 4.5 0 0 1 7 0M12 10l1.5-1.8" />
+    </svg>
+  ),
+  prep: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 4.5h12M6 4.5v15h12v-15M9 9h6M9 12.5h6M9 16h3.5" />
+    </svg>
+  ),
+  me: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="8.5" r="3.5" />
+      <path d="M5 19.5a7 7 0 0 1 14 0" />
+    </svg>
+  ),
+};
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'today', label: 'Today' },
+  { id: 'weight', label: 'Weight' },
+  { id: 'prep', label: 'Prep' },
+  { id: 'me', label: 'Me' },
 ];
 
 export function App() {
@@ -43,7 +70,7 @@ export function App() {
       <nav className="tabs" aria-label="Sections">
         {TABS.map((t) => (
           <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
-            <span aria-hidden="true">{t.icon}</span>
+            {ICONS[t.id]}
             {t.label}
           </button>
         ))}

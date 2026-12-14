@@ -69,7 +69,7 @@ export function Ring({ value, target, children }: { value: number; target: numbe
     <div className="ring" role="img" aria-label={`${fmt(value)} of ${fmt(target)} calories`}>
       <svg viewBox="0 0 160 160">
         <circle cx="80" cy="80" r={r} className="ring-track" />
-        <circle cx="80" cy="80" r={r} className="ring-fill" strokeDasharray={`${first * c} ${c}`} transform="rotate(-90 80 80)" />
+        {first > 0 && <circle cx="80" cy="80" r={r} className="ring-fill" strokeDasharray={`${first * c} ${c}`} transform="rotate(-90 80 80)" />}
         {over > 0 && (
           <circle cx="80" cy="80" r={r} className="ring-over" strokeDasharray={`${over * c} ${c}`} transform="rotate(-90 80 80)" />
         )}

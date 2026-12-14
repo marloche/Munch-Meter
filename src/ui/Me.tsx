@@ -172,7 +172,7 @@ export function Me() {
           </div>
         ))}
         <button className="btn" onClick={() => setSupps((prev) => [...prev, { id: uid(), name: 'New supplement', dose: '' }])}>
-          ＋ Add supplement
+          Add supplement
         </button>
       </section>
 

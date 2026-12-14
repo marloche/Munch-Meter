@@ -170,11 +170,11 @@ export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, p
           />
           <div className="quick-actions">
             <button className="chip-btn" onClick={() => setView('scan')}>
-              ▦ Scan
+              Scan barcode
             </button>
             {!onPick && (
               <button className="chip-btn" onClick={() => setView('quick')}>
-                ⚡ Quick add
+                Quick add
               </button>
             )}
             <button
@@ -184,7 +184,7 @@ export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, p
                 setView('new');
               }}
             >
-              ＋ New food
+              New food
             </button>
           </div>
 
