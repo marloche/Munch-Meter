@@ -9,6 +9,7 @@ import { fmt, fmt1, MacroBar, Mascot, MOOD_LABEL, moodFor, Ring, Seg, Sheet, Ste
 import { Icon, MEAL_ICON } from './pixel';
 import { AddFood } from './AddFood';
 import { CheckInCard } from './CheckIn';
+import { MealBox } from './MealBox';
 
 export function mealForNow(d = new Date()): Meal {
   const h = d.getHours();
@@ -27,7 +28,7 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
   const [supps] = useSupplements();
   const [suppLog, setSuppLog] = useSuppLog();
   const t = useTargets();
-  const [adding, setAdding] = useState<{ meal: Meal; scan?: boolean; photo?: boolean } | null>(null);
+  const [adding, setAdding] = useState<{ meal: Meal; scan?: boolean } | null>(null);
   const [editing, setEditing] = useState<Entry | null>(null);
   const [mealMenu, setMealMenu] = useState<Meal | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
@@ -93,14 +94,20 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
         </Ring>
       </section>
 
+      <MealBox
+        key={date}
+        date={date}
+        nowMeal={nowMeal}
+        onLog={(add, msg) => {
+          addTo(date, add);
+          say({ msg, revert: () => removeIds(date, add.map((e) => e.id)) });
+        }}
+      />
+
       <section className="actions" aria-label="Quick actions">
         <button className="action" onClick={() => setAdding({ meal: nowMeal, scan: true })}>
           <Icon name="scan" size={22} />
           Scan
-        </button>
-        <button className="action" onClick={() => setAdding({ meal: nowMeal, photo: true })}>
-          <Icon name="camera" size={22} />
-          Photo
         </button>
         <button className="action" onClick={() => setAdding({ meal: nowMeal })}>
           <Icon name="glass" size={22} />
@@ -247,7 +254,7 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
         </div>
       )}
 
-      {adding && <AddFood date={date} meal={adding.meal} startScan={adding.scan} startPhoto={adding.photo} onClose={() => setAdding(null)} />}
+      {adding && <AddFood date={date} meal={adding.meal} startScan={adding.scan} onClose={() => setAdding(null)} />}
       {mealMenu && (
         <MealSheet
           date={date}

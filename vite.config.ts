@@ -14,8 +14,7 @@ function serviceWorker(): Plugin {
       const pub = readdirSync('public', { recursive: true, withFileTypes: true })
         .filter((f) => f.isFile() && !f.name.endsWith('.txt'))
         .map((f) => `${f.parentPath.replace(/\\/g, '/').replace(/^public\/?/, '')}/${f.name}`.replace(/^\//, ''));
-      // The photo-guess engine (.wasm, 14 MB) is left out: only people who use the photo guess download it.
-      const assets = [...Object.keys(bundle).filter((f) => f !== 'index.html' && !f.endsWith('.wasm')), ...pub];
+      const assets = [...Object.keys(bundle).filter((f) => f !== 'index.html'), ...pub];
       const source = readFileSync('sw.js', 'utf8')
         .replace('__VERSION__', BUILD)
         .replace('__ASSETS__', JSON.stringify(assets));

@@ -60,7 +60,7 @@ export function upgradePantry(ids: string[]): string[] {
 // ---------- Reading what I type ----------
 
 /** "berries" -> "berry", "tomatoes" -> "tomato", "eggs" -> "egg". Both sides of a lookup go through this, so odd cases still match. */
-function singular(w: string): string {
+export function singular(w: string): string {
   if (w.length <= 3) return w;
   if (w.endsWith('ies')) return w.slice(0, -3) + 'y';
   if (/(ch|sh|x|ss|o)es$/.test(w)) return w.slice(0, -2);

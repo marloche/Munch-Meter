@@ -3,6 +3,7 @@
 A calorie and macro tracker for a lean bulk, as an installable web app (PWA). Built for one person, on an iPhone.
 
 - **Today:** calorie ring with Munch the rice ball, protein/carbs/fat bars, supplement checkboxes (creatine etc.), meals.
+- **What did you eat?:** type or dictate a whole meal ("3 eggs, 2 toast, cup of rice"), check it, log it. Meals you repeat show up as one-tap usuals.
 - **Add food:** 150+ built-in staples, recents, favorites, recipes, my foods, quick add, barcode scan, and Open Food Facts search.
 - **Weight:** daily weigh-ins, 7-day trend chart, weeks to goal, and a weekly check-in that suggests a calorie change.
 - **Prep:** recipes (batches), a weekly prep plan, and the grocery list it makes, with package prices against a weekly budget.

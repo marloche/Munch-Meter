@@ -76,6 +76,9 @@ export const useGroceryExtras = sharedStored<GroceryExtra[]>('grocery-extras', [
 /** Servings last used per food, so the picker starts there. */
 export const useLastServings = sharedStored<Record<string, number>>('last-servings', {});
 
+/** Phrases from the "What did you eat?" box -> the food I picked for them by hand. */
+export const useMealWords = sharedStored<Record<string, string>>('meal-words', {});
+
 export interface DayPlanMeal extends PlannedMeal {
   id: string;
   logged: boolean;

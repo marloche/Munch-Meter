@@ -6,10 +6,9 @@ import { fmtServings, lbOz } from '../logic/units';
 import { useAllFoods, useCustomFoods, useFavorites, useLastServings, useLog } from '../state';
 import { fmt, fmt1, NumField, num, Seg, Sheet, Stepper } from './bits';
 import { FoodForm } from './FoodForm';
-import { PhotoGuess } from './PhotoGuess';
 import { Scanner } from './Scanner';
 
-type View = 'browse' | 'pick' | 'quick' | 'new' | 'scan' | 'photo';
+type View = 'browse' | 'pick' | 'quick' | 'new' | 'scan';
 type Tab = 'recent' | 'favorites' | 'recipes' | 'mine';
 
 export function FoodRow({ food, onClick, right }: { food: Food; onClick: () => void; right?: React.ReactNode }) {
@@ -45,19 +44,19 @@ interface Props {
   noRecipes?: boolean;
   /** Open straight on the barcode camera. */
   startScan?: boolean;
-  /** Open straight on the photo guess. */
-  startPhoto?: boolean;
+  /** Open with this already in the search box. */
+  startQuery?: string;
 }
 
-export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, pickTitle, noRecipes, startScan, startPhoto }: Props) {
+export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, pickTitle, noRecipes, startScan, startQuery = '' }: Props) {
   const { list, byId } = useAllFoods();
   const [log, setLog] = useLog();
   const [custom, setCustom] = useCustomFoods();
   const [favs, setFavs] = useFavorites();
   const [lastServings, setLastServings] = useLastServings();
-  const [view, setView] = useState<View>(startScan ? 'scan' : startPhoto ? 'photo' : 'browse');
+  const [view, setView] = useState<View>(startScan ? 'scan' : 'browse');
   const [tab, setTab] = useState<Tab>('recent');
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(startQuery);
   const [chosen, setChosen] = useState<Food | null>(null);
   const [servings, setServings] = useState(1);
   const [meal, setMeal] = useState<Meal>(initialMeal);
@@ -151,7 +150,7 @@ export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, p
   );
 
   const title =
-    view === 'scan' ? 'Scan barcode' : view === 'photo' ? 'Guess from photo' : view === 'quick' ? 'Quick add' : view === 'new' ? 'New food' : pickTitle ?? `Add to ${MEALS.find((m) => m.id === meal)!.label}`;
+    view === 'scan' ? 'Scan barcode' : view === 'quick' ? 'Quick add' : view === 'new' ? 'New food' : pickTitle ?? `Add to ${MEALS.find((m) => m.id === meal)!.label}`;
 
   const back = view !== 'browse' && (
     <button className="btn ghost back" onClick={() => setView('browse')}>
@@ -179,9 +178,6 @@ export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, p
           <div className="quick-actions">
             <button className="chip-btn" onClick={() => setView('scan')}>
               Scan barcode
-            </button>
-            <button className="chip-btn" onClick={() => setView('photo')}>
-              Photo guess
             </button>
             {!onPick && (
               <button className="chip-btn" onClick={() => setView('quick')}>
@@ -327,13 +323,6 @@ export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, p
               choose(f);
             }}
           />
-        </>
-      )}
-
-      {view === 'photo' && (
-        <>
-          {back}
-          <PhotoGuess byId={byId} allowed={(f) => !noRecipes || f.source !== 'recipe'} onChoose={choose} onSearch={() => setView('browse')} />
         </>
       )}
 
