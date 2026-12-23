@@ -114,7 +114,7 @@ export function MealBox({ date, nowMeal, onLog }: { date: string; nowMeal: Meal;
                         tap to change
                       </>
                     ) : (
-                      <span className="missing">Not found. Tap to search</span>
+                      <span className="missing">{r.joined ? 'Not found. One dish? Tap to search. Several? Add commas' : 'Not found. Tap to search'}</span>
                     )}
                   </span>
                 </button>

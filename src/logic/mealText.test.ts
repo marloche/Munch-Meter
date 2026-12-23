@@ -58,7 +58,9 @@ describe('meal text', () => {
     ['a 12 oz steak', ['Steak (sirloin), cooked x3']],
     ['two 8 oz steaks', ['Steak (sirloin), cooked x4']],
     ['2 packs of ramen', ['Ramen, instant x2']],
-    ['egg burrito', ['Egg, large x1?', 'Frozen burrito x1?']],
+    ['for breakfast I had 2 eggs', ['Egg, large x2']],
+    ['lunch: 2 eggs', ['Egg, large x2']],
+    ['a pizza', ['Cheese pizza (14") x1?']],
     ['2 eggs. 1 banana.', ['Egg, large x2', 'Banana x1']],
   ])('%s', (text, want) => expect(read(text)).toEqual(want));
 
@@ -79,6 +81,21 @@ describe('meal text', () => {
     expect(read('chicken sandwich')).toEqual(['!chicken sandwich']);
     expect(parse('2 brownies')[0]).toMatchObject({ food: null, name: 'brownies' });
     expect(read('')).toEqual([]);
+  });
+
+  // Each of these once came back as a different food.
+  it.each(['almond milk', 'french toast', 'orange chicken', 'a slice of cake', 'grilled cheese', 'baked beans', 'egg burrito', 'breakfast burrito', 'a burrito', 'mashed potatoes'])(
+    '%s is not found, not something else',
+    (text) => expect(read(text)).toEqual([`!${text}`]),
+  );
+
+  it('does not read cream as cream cheese', () => {
+    expect(read('coffee with cream')).toEqual(['Coffee, black x1?', '!cream']);
+  });
+
+  it('says when a not-found phrase may just need commas', () => {
+    expect(parse('eggs bacon toast')).toMatchObject([{ food: null, joined: true }]);
+    expect(parse('chipotle bowl')).toMatchObject([{ food: null, joined: false }]);
   });
 
   it('keeps separate foods apart from recipes', () => {

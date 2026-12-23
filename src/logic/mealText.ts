@@ -17,6 +17,8 @@ export interface MealItem {
   servings: number;
   /** The amount is assumed, not said (or was said in a unit this food can't convert). */
   check: boolean;
+  /** Not found, but every word is a food I know: one dish ("orange chicken"), or a list that needs commas. */
+  joined?: boolean;
 }
 
 const NUMBERS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, couple: 2, dozen: 12, half: 0.5, quarter: 0.25 };
@@ -28,9 +30,13 @@ const COUNTED = new Set(['slice', 'piece', 'link', 'can', 'bottle', 'bar', 'cont
 const isUnit = (w: string) => w in MASS || w in VOLUME || COUNTED.has(w);
 
 const BREAK = new Set(['and', 'with', 'plus', 'then', 'on', 'also']);
-const FILLER = new Set(['of', 'the', 'some', 'my', 'i', 'had', 'ate', 'have', 'just', 'x', 'for', 'breakfast', 'lunch', 'dinner', 'today', 'about', 'around', 'like', 'um', 'uh', 'more', 'maybe']);
+const FILLER = new Set(['of', 'the', 'some', 'my', 'i', 'had', 'ate', 'have', 'just', 'x', 'for', 'was', 'today', 'about', 'around', 'like', 'um', 'uh', 'more', 'maybe']);
+/** Skipped in "for lunch I had" and "lunch: 2 eggs", but part of the food in "breakfast burrito". */
+const MEAL = new Set(['breakfast', 'lunch', 'dinner', 'snack']);
 /** How it was made or how big: doesn't change which food it is. Dropped from food names too. */
 const DESCRIBE = new Set(['cooked', 'grilled', 'baked', 'scrambled', 'boiled', 'steamed', 'roasted', 'plain', 'canned', 'large', 'medium', 'small', 'big', 'fresh', 'chopped', 'sliced', 'whole']);
+/** Dishes whose describing word matters: a grilled cheese is not an ounce of cheese. */
+const DISH = new Set(['grilled cheese', 'baked bean', 'baked oat']);
 /** A typical cooked piece in grams, for "2 chicken breasts". Rough, so always marked to check. */
 const PIECE: Record<string, number> = { 's:chicken-breast-cooked': 170, 's:chicken-thigh-cooked-skinless': 113, 's:pork-chop-cooked': 145 };
 
@@ -98,8 +104,10 @@ function readServing(s: string): { n: number; unit: string } {
 export function toServings(food: Food, n: number | null, unit: string | null, usual?: number): { servings: number; check: boolean } {
   const s = readServing(food.serving);
   const measured = s.unit in MASS || (s.unit in VOLUME && s.unit !== 'fl oz');
+  // "A pizza" is not one slice.
+  const pizza = !unit && /pizza/i.test(food.name);
   // One banana or one can is a safe reading; one cup of rice or 2 cookies is only a starting point.
-  if (n === null) return usual ? { servings: usual, check: false } : { servings: 1, check: measured || (s.n !== 1 && s.unit !== 'fl oz') };
+  if (n === null) return usual ? { servings: usual, check: false } : { servings: 1, check: measured || pizza || (s.n !== 1 && s.unit !== 'fl oz') };
   if (unit === 'serving') return { servings: n, check: false };
   if (unit === s.unit) return { servings: n / s.n, check: false };
   if (unit && unit in MASS) {
@@ -112,7 +120,7 @@ export function toServings(food: Food, n: number | null, unit: string | null, us
   if (!unit || unit === 'piece') {
     if (PIECE[food.id]) return { servings: (n * PIECE[food.id]) / food.grams, check: true };
     if (s.unit === 'fl oz') return { servings: n, check: false };
-    if (!measured) return { servings: n / s.n, check: false };
+    if (!measured) return { servings: n / s.n, check: pizza };
     // "10 almonds" must not become 10 ounces: start at one serving and ask.
     return { servings: 1, check: true };
   }
@@ -150,8 +158,8 @@ function buildLookup(foods: Food[], learned: Record<string, string>): Lookup {
     for (const { f, words: name } of rows) {
       if (!words.every((w) => name.includes(w))) continue;
       const cover = words.length / name.length;
-      // Recipes need nearly their whole name, or "chicken rice" would log a bowl recipe.
-      if (cover >= (f.source === 'recipe' ? 0.75 : 0.5) && cover > top) (best = f), (top = cover);
+      // Half a name is a guess: "french" is not French fries. Recipes need nearly all of it, or "chicken rice" would log a bowl recipe.
+      if ((f.source === 'recipe' ? cover >= 0.75 : cover > 0.5) && cover > top) (best = f), (top = cover);
     }
     return best;
   };
@@ -178,16 +186,26 @@ export function mealParser(foods: Food[], { usual = {}, learned = {} }: MealOpti
 
     for (const part of text.split(/[,;\n\r•|+]+|\.(?=\s|$)/)) {
       const t = tokens(part);
+      /** Words that say nothing about which food it is. */
+      const aside = (j: number) => {
+        const w = t[j];
+        const next = key(t[j + 1] ?? '');
+        if (FILLER.has(w)) return true;
+        if (MEAL.has(w)) return t[j - 1] === 'for' || !next || FILLER.has(t[j + 1]) || numberAt(t[j + 1]) !== null;
+        // "whole milk" is a name; "a whole avocado" is not.
+        if (w === 'whole') return !find(['whole', next]);
+        return DESCRIBE.has(w) && !DISH.has(`${w} ${next}`);
+      };
       let i = 0;
       while (i < t.length) {
-        if (BREAK.has(t[i]) || FILLER.has(t[i])) {
+        if (BREAK.has(t[i]) || aside(i)) {
           i++;
           continue;
         }
         const from = i;
         const amount = readAmount(t, i);
         if (amount) i = amount.next;
-        while (DESCRIBE.has(t[i]) || FILLER.has(t[i])) i++;
+        while (i < t.length && aside(i)) i++;
         // "a slice of", "half a cup of". Without an amount only a leading unit counts: "handful of almonds".
         let unit = unitOf(t[i]);
         let n = amount?.n ?? null;
@@ -206,23 +224,20 @@ export function mealParser(foods: Food[], { usual = {}, learned = {} }: MealOpti
         // The food words: up to the next amount or a joining word, unless a known name runs across it ("mac and cheese").
         const words: string[] = [];
         const typed: string[] = [];
-        const foods: { food: Food; words: string[]; plural: boolean }[] = [];
+        const foods: { food: Food; plural: boolean }[] = [];
         let missed = false;
         while (i < t.length) {
-          if (FILLER.has(t[i]) || DESCRIBE.has(t[i])) {
-            // "whole milk" is a name; everywhere else these say nothing about which food it is.
-            if (!(t[i] === 'whole' && find(['whole', key(t[i + 1] ?? '')]))) {
-              i++;
-              continue;
-            }
+          if (aside(i)) {
+            i++;
+            continue;
           }
           let used = 0;
           for (let len = Math.min(6, t.length - i); len > 0 && !used; len--) {
-            const run = t.slice(i, i + len).filter((w) => !DESCRIBE.has(w) || w === 'whole').map(key);
+            const run = t.slice(i, i + len).filter((_, k) => !aside(i + k)).map(key);
             const food = run.length && !BREAK.has(t[i]) && !BREAK.has(t[i + len - 1]) ? find(run) : null;
             if (food) {
               const end = t[i + len - 1];
-              foods.push({ food, words: run, plural: end.endsWith('s') && key(end) !== end });
+              foods.push({ food, plural: end.endsWith('s') && key(end) !== end });
               words.push(...run);
               typed.push(...t.slice(i, i + len));
               used = len;
@@ -245,20 +260,17 @@ export function mealParser(foods: Food[], { usual = {}, learned = {} }: MealOpti
           if (n !== null && !amend(n, unit, raw) && (amount || unit)) out.push({ raw, phrase: '', name: '', food: null, servings: 1, check: true, said: true });
           continue;
         }
-        if (missed) {
-          out.push({ raw, phrase: words.join(' '), name: typed.join(' '), food: null, servings: 1, check: true, said: true });
+        // Two foods with nothing between them are usually one dish: almond milk is not almonds and milk.
+        if (missed || foods.length > 1) {
+          out.push({ raw, phrase: words.join(' '), name: typed.join(' '), food: null, servings: 1, check: true, joined: !missed, said: true });
           continue;
         }
-        foods.forEach(({ food, words: w, plural }, k) => {
-          // The amount belongs to the first food; "2 eggs bacon" says nothing about the bacon.
-          const said = k === 0 && n !== null;
-          const amt = toServings(food, said ? n : null, said ? unit : null, usual[food.id]);
-          // Two foods run together may really be one dish ("egg burrito"), so look twice.
-          if (foods.length > 1) amt.check = true;
-          // "eggs" with no number is more than one, but how many?
-          if (!said && plural && !usual[food.id]) amt.check = true;
-          out.push({ raw: foods.length === 1 ? raw : w.join(' '), phrase: w.join(' '), name: w.join(' '), food, ...amt, said });
-        });
+        const [{ food, plural }] = foods;
+        const said = n !== null;
+        const amt = toServings(food, n, unit, usual[food.id]);
+        // "eggs" with no number is more than one, but how many?
+        if (!said && plural && !usual[food.id]) amt.check = true;
+        out.push({ raw, phrase: words.join(' '), name: typed.join(' '), food, ...amt, said });
       }
     }
     return out.map(({ said: _, ...item }) => item);
