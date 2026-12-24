@@ -81,8 +81,6 @@ export const MEAL_WORDS: Record<string, string> = {
   doughnut: 'Glazed donut',
   muffin: 'Blueberry muffin (bakery)',
   pizza: 'Cheese pizza (14")',
-  burger: 'Cheeseburger (fast food)',
-  hamburger: 'Cheeseburger (fast food)',
   fries: 'French fries (medium)',
   nuggets: 'Chicken nuggets',
   coke: 'Cola',

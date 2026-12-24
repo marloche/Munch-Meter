@@ -1,6 +1,6 @@
 // The add-food sheet: search, recents, favorites, scan, quick add, new food, online lookup.
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { entryFrom, MEALS, recentFoodIds, scale, searchFoods, uid, type Food, type Meal } from '../logic/foods';
+import { entryFrom, MEALS, recentFoodIds, scale, searchFoods, uid, type Entry, type Food, type Meal } from '../logic/foods';
 import { lookupBarcode, searchOnline } from '../logic/off';
 import { fmtServings, lbOz } from '../logic/units';
 import { useAllFoods, useCustomFoods, useFavorites, useLastServings, useLog } from '../state';
@@ -42,13 +42,15 @@ interface Props {
   onPick?: (food: Food, servings: number) => void;
   pickTitle?: string;
   noRecipes?: boolean;
+  /** Log as an extra: counts for the day without ticking a meal off, unless I pick another meal. */
+  extra?: boolean;
   /** Open straight on the barcode camera. */
   startScan?: boolean;
   /** Open with this already in the search box. */
   startQuery?: string;
 }
 
-export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, pickTitle, noRecipes, startScan, startQuery = '' }: Props) {
+export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, pickTitle, noRecipes, extra, startScan, startQuery = '' }: Props) {
   const { list, byId } = useAllFoods();
   const [log, setLog] = useLog();
   const [custom, setCustom] = useCustomFoods();
@@ -90,6 +92,8 @@ export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, p
     if (f.source === 'off' && !custom.some((c) => c.id === f.id)) setCustom((prev) => [...prev, f]);
   };
 
+  const mark = (e: Entry): Entry => (extra && meal === initialMeal ? { ...e, extra } : e);
+
   const add = () => {
     if (!chosen) return;
     keep(chosen);
@@ -101,7 +105,7 @@ export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, p
       return;
     }
     if (!date) return;
-    const e = entryFrom(chosen, servings, meal);
+    const e = mark(entryFrom(chosen, servings, meal));
     setLog((prev) => ({ ...prev, [date]: [...(prev[date] ?? []), e] }));
     setFlash(`Added ${chosen.name}`);
     setView('browse');
@@ -150,7 +154,7 @@ export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, p
   );
 
   const title =
-    view === 'scan' ? 'Scan barcode' : view === 'quick' ? 'Quick add' : view === 'new' ? 'New food' : pickTitle ?? `Add to ${MEALS.find((m) => m.id === meal)!.label}`;
+    view === 'scan' ? 'Scan barcode' : view === 'quick' ? 'Quick add' : view === 'new' ? 'New food' : pickTitle ?? (extra && meal === initialMeal ? 'Add an extra' : `Add to ${MEALS.find((m) => m.id === meal)!.label}`);
 
   const back = view !== 'browse' && (
     <button className="btn ghost back" onClick={() => setView('browse')}>
@@ -242,7 +246,7 @@ export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, p
               {tabFoods.length === 0 && (
                 <p className="empty">
                   {tab === 'recent'
-                    ? 'Nothing logged yet. Search above: 150+ staples are built in.'
+                    ? 'Nothing logged yet. Search above: 400+ foods are built in.'
                     : tab === 'favorites'
                       ? 'Tap ☆ on a food to keep it here.'
                       : tab === 'recipes'
@@ -306,7 +310,7 @@ export function AddFood({ onClose, date, meal: initialMeal = 'snacks', onPick, p
             meal={meal}
             onMeal={setMeal}
             onAdd={(e) => {
-              setLog((prev) => ({ ...prev, [date]: [...(prev[date] ?? []), e] }));
+              setLog((prev) => ({ ...prev, [date]: [...(prev[date] ?? []), mark(e)] }));
               onClose();
             }}
           />

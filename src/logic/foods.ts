@@ -38,6 +38,8 @@ export interface Entry {
   protein: number;
   carbs: number;
   fat: number;
+  /** On top of the meal: counts for the day, but doesn't tick the meal off. */
+  extra?: boolean;
 }
 
 export interface Totals {
@@ -138,7 +140,7 @@ export function savableItems(entries: Entry[]): { foodId: string; servings: numb
     .map((e) => ({ foodId: e.foodId, servings: e.servings }));
 }
 
-/** A "+100 kcal" style entry for when you ate something small and don't care what. */
+/** A "+100 kcal" style entry for when you ate something small and don't care what. Never ticks a meal off. */
 export function nudgeEntry(kcal: number, meal: Meal): Entry {
-  return { id: uid(), foodId: null, name: `Extra ${kcal} kcal`, meal, servings: 1, serving: 'quick add', kcal, protein: 0, carbs: 0, fat: 0 };
+  return { id: uid(), foodId: null, name: `Extra ${kcal} kcal`, meal, servings: 1, serving: 'quick add', kcal, protein: 0, carbs: 0, fat: 0, extra: true };
 }

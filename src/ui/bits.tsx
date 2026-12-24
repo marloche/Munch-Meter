@@ -69,14 +69,14 @@ export function Ring({ value, target, children }: { value: number; target: numbe
   );
 }
 
-export function MacroBar({ label, value, target, kind }: { label: string; value: number; target: number; kind: string }) {
+export function MacroBar({ label, value, target, kind, unit = 'g' }: { label: string; value: number; target: number; kind: string; unit?: string }) {
   const pct = target > 0 ? Math.min(100, (value / target) * 100) : 0;
   return (
     <div className={`macro macro-${kind}`}>
       <div className="macro-head">
         <span>{label}</span>
         <span>
-          <b>{fmt(value)}</b> / {fmt(target)} g
+          <b>{fmt(value)}</b> / {fmt(target)} {unit}
         </span>
       </div>
       <div className="bar" role="progressbar" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={target}>

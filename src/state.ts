@@ -2,6 +2,7 @@
 import { useMemo } from 'react';
 import { load, save, sharedStored } from './store';
 import { STAPLES } from './data/staples';
+import { DISHES } from './data/dishes';
 import { STARTER_PANTRY_IDS } from './data/pantry';
 import { upgradePantry } from './logic/pantry';
 import { STARTER_PLAN, STARTER_RECIPES } from './data/starters';
@@ -10,6 +11,7 @@ import { DEFAULT_PROFILE, computeTargets, type Profile } from './logic/targets';
 import { latestWeight, weekAvg, type Weigh } from './logic/trend';
 import { dayKey } from './logic/dates';
 import type { Entry, Food } from './logic/foods';
+import type { NormalDay, Skips } from './logic/ticks';
 import type { PlannedMeal } from './logic/planner';
 import { recipeToFood, type PlanItem, type Price, type Recipe } from './logic/recipes';
 
@@ -79,6 +81,12 @@ export const useLastServings = sharedStored<Record<string, number>>('last-servin
 /** Phrases from the "What did you eat?" box -> the food I picked for them by hand. */
 export const useMealWords = sharedStored<Record<string, string>>('meal-words', {});
 
+/** My normal day for the tick list. Null until I say "That's my day". */
+export const useNormalDay = sharedStored<NormalDay | null>('normal-day', null);
+export const useSkips = sharedStored<Skips>('skips', {});
+/** The last empty yesterday I answered "Not really" to, so it isn't asked twice. */
+export const useMissedSeen = sharedStored<string>('missed-seen', '');
+
 export interface DayPlanMeal extends PlannedMeal {
   id: string;
   logged: boolean;
@@ -98,7 +106,7 @@ export function useAllFoods(): { list: Food[]; byId: Map<string, Food> } {
   const [recipes] = useRecipes();
   return useMemo(() => {
     const byId = new Map<string, Food>();
-    for (const f of STAPLES) byId.set(f.id, f);
+    for (const f of [...STAPLES, ...DISHES]) byId.set(f.id, f);
     for (const f of custom) byId.set(f.id, f);
     // Recipes are computed from the foods above (recipes inside recipes are not allowed).
     const base = new Map(byId);

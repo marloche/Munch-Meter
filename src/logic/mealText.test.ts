@@ -1,20 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { MEAL_WORDS } from '../data/mealWords';
+import { DISHES, DISH_WORDS } from '../data/dishes';
 import { STAPLES } from '../data/staples';
 import { LIBRARY } from '../data/library';
 import { recipeToFood } from './recipes';
 import { mealParser } from './mealText';
-import { usualMeals } from './usuals';
-import { entryFrom, type Entry, type Food } from './foods';
+import { type Food } from './foods';
 
 const base = new Map(STAPLES.map((f) => [f.id, f]));
-const ALL = [...STAPLES, ...LIBRARY.map((r) => recipeToFood(r, base, `b:${r.id}`, 'recipe ideas'))];
+const ALL = [...STAPLES, ...DISHES, ...LIBRARY.map((r) => recipeToFood(r, base, `b:${r.id}`, 'recipe ideas'))];
 const parse = mealParser(ALL);
 /** "name xservings", "?" when the amount needs a check, "!raw" when not found. */
 const read = (s: string, p = parse) => p(s).map((i) => (i.food ? `${i.food.name} x${Math.round(i.servings * 100) / 100}${i.check ? '?' : ''}` : `!${i.raw}`));
 
 describe('meal text', () => {
   it('every everyday word points at a real staple', () => {
+    for (const name of Object.values(DISH_WORDS)) expect(DISHES.some((f) => f.name === name), name).toBe(true);
     for (const name of Object.values(MEAL_WORDS)) expect(STAPLES.some((f) => f.name === name), name).toBe(true);
   });
 
@@ -64,6 +65,33 @@ describe('meal text', () => {
     ['2 eggs. 1 banana.', ['Egg, large x2', 'Banana x1']],
   ])('%s', (text, want) => expect(read(text)).toEqual(want));
 
+  it('keeps everyday words and dish ids unique', () => {
+    for (const w of Object.keys(DISH_WORDS)) expect(MEAL_WORDS[w], w).toBeUndefined();
+    expect(new Set(DISHES.map((f) => f.id)).size).toBe(DISHES.length);
+  });
+
+  it('finds every dish by its name and by its other words', () => {
+    for (const [w, name] of [...Object.entries(DISH_WORDS), ...DISHES.map((f) => [f.name.replace(/\(.*?\)|,/g, ' '), f.name])]) expect(parse(w).map((i) => i.food?.name), w).toEqual([name]);
+  });
+
+  it.each([
+    ['grilled chicken sandwich', ['Grilled chicken sandwich x1']],
+    ['chicken sandwich', ['Fried chicken sandwich x1']],
+    ['3 tacos', ['Beef taco x3']],
+    ['8 wings', ['Chicken wings x1.33']],
+    ['12 pieces of sushi', ['Sushi roll x2']],
+    ['2 california rolls', ['California roll x2']],
+    ['a glass of wine', ['Wine x1']],
+    ['2 shots of vodka', ['Liquor x2']],
+    ['a slice of cake', ['Cake x1']],
+    ['peanut butter toast', ['!peanut butter toast']],
+    ['chicken with rice', ['Chicken breast, cooked x1?', 'White rice, cooked x1?']],
+    ['coffee with cream', ['Coffee with cream x1']],
+    ['a burger and fries', ['Cheeseburger (restaurant) x1', 'French fries (medium) x1']],
+    ['spaghetti and meatballs', ['Spaghetti and meatballs x1']],
+    ['2 eggs and a breakfast burrito', ['Egg, large x2', 'Breakfast burrito (egg and bacon) x1']],
+  ])('dish: %s', (text, want) => expect(read(text)).toEqual(want));
+
   it('marks assumed amounts', () => {
     expect(read('rice')).toEqual(['White rice, cooked x1?']);
     expect(read('10 almonds')).toEqual(['Almonds x1?']);
@@ -78,20 +106,16 @@ describe('meal text', () => {
 
   it('never half-guesses a food it does not know', () => {
     expect(read('2 eggs and a chipotle chicken bowl')).toEqual(['Egg, large x2', '!a chipotle chicken bowl']);
-    expect(read('chicken sandwich')).toEqual(['!chicken sandwich']);
-    expect(parse('2 brownies')[0]).toMatchObject({ food: null, name: 'brownies' });
+    expect(read('chicken rice')).toEqual(['!chicken rice']);
+    expect(parse('2 kolaches')[0]).toMatchObject({ food: null, name: 'kolaches' });
     expect(read('')).toEqual([]);
   });
 
   // Each of these once came back as a different food.
   it.each(['almond milk', 'french toast', 'orange chicken', 'a slice of cake', 'grilled cheese', 'baked beans', 'egg burrito', 'breakfast burrito', 'a burrito', 'mashed potatoes'])(
-    '%s is not found, not something else',
-    (text) => expect(read(text)).toEqual([`!${text}`]),
+    'without the dish list, %s is not found, not something else',
+    (text) => expect(read(text, mealParser(ALL.filter((f) => !DISHES.includes(f))))).toEqual([`!${text}`]),
   );
-
-  it('does not read cream as cream cheese', () => {
-    expect(read('coffee with cream')).toEqual(['Coffee, black x1?', '!cream']);
-  });
 
   it('says when a not-found phrase may just need commas', () => {
     expect(parse('eggs bacon toast')).toMatchObject([{ food: null, joined: true }]);
@@ -107,30 +131,5 @@ describe('meal text', () => {
     expect(read('a chipotle bowl', mealParser([...ALL, mine]))).toEqual(['Chipotle bowl x1']);
     const p = mealParser([...ALL, mine], { learned: { [parse('chipotle chicken bowl')[0].phrase]: 'c:1', milk: 's:2-milk' } });
     expect(read('chipotle chicken bowl, cup of milk', p)).toEqual(['Chipotle bowl x1', '2% milk x1']);
-  });
-});
-
-describe('usual meals', () => {
-  const f = (id: string) => base.get(id)!;
-  const e = (id: string, n = 1): Entry => entryFrom(f(id), n, 'breakfast');
-  const EGG = 's:egg-large';
-  const TOAST = 's:bread-white';
-
-  it('needs a repeat, ignores order and keeps the newest amounts', () => {
-    const log = { '2026-12-20': [e(EGG, 2), e(TOAST)], '2026-12-22': [e(TOAST), e(EGG, 3)] };
-    const [u] = usualMeals(log, '2026-12-23', 'breakfast');
-    expect(u.times).toBe(2);
-    expect(u.entries.find((x) => x.foodId === EGG)!.servings).toBe(3);
-    expect(usualMeals(log, '2026-12-23', 'lunch')).toEqual([]);
-    expect(usualMeals({ '2026-12-22': [e(EGG)] }, '2026-12-23', 'breakfast')).toEqual([]);
-  });
-
-  it('falls back to the foods that keep showing up', () => {
-    const log = { '2026-12-20': [e(EGG), e('s:banana')], '2026-12-21': [e(EGG), e('s:apple')], '2026-12-22': [e(EGG), e('s:orange')] };
-    expect(usualMeals(log, '2026-12-23', 'breakfast').map((u) => u.entries.map((x) => x.foodId))).toEqual([[EGG]]);
-  });
-
-  it('ignores today and anything older than 4 weeks', () => {
-    expect(usualMeals({ '2026-12-23': [e(EGG)], '2026-12-22': [e(EGG)], '2026-11-01': [e(EGG)] }, '2026-12-23', 'breakfast')).toEqual([]);
   });
 });

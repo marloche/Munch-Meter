@@ -1,5 +1,6 @@
 // Reads a meal the way I'd say it: "3 eggs, 2 toast and a cup of rice" -> foods with servings.
 // All on the phone. A phrase with any word it can't place comes back as not found, never as a half guess.
+import { DISH_WORDS } from '../data/dishes';
 import { MEAL_WORDS } from '../data/mealWords';
 import type { Food } from './foods';
 import { singular } from './pantry';
@@ -26,7 +27,7 @@ const UNIT_ALIAS: Record<string, string> = { ounce: 'oz', pound: 'lb', lbs: 'lb'
 const MASS: Record<string, number> = { oz: G_PER_OZ, lb: KG_PER_LB * 1000, g: 1, kg: 1000 };
 /** In teaspoons. */
 const VOLUME: Record<string, number> = { tsp: 1, tbsp: 3, 'fl oz': 6, cup: 48, ml: 1 / 4.92892 };
-const COUNTED = new Set(['slice', 'piece', 'link', 'can', 'bottle', 'bar', 'container', 'package', 'stick', 'scoop', 'order', 'serving', 'glass', 'bowl', 'plate', 'handful', 'bag']);
+const COUNTED = new Set(['slice', 'piece', 'link', 'can', 'bottle', 'bar', 'container', 'package', 'stick', 'scoop', 'order', 'serving', 'glass', 'bowl', 'plate', 'handful', 'bag', 'shot']);
 const isUnit = (w: string) => w in MASS || w in VOLUME || COUNTED.has(w);
 
 const BREAK = new Set(['and', 'with', 'plus', 'then', 'on', 'also']);
@@ -36,7 +37,9 @@ const MEAL = new Set(['breakfast', 'lunch', 'dinner', 'snack']);
 /** How it was made or how big: doesn't change which food it is. Dropped from food names too. */
 const DESCRIBE = new Set(['cooked', 'grilled', 'baked', 'scrambled', 'boiled', 'steamed', 'roasted', 'plain', 'canned', 'large', 'medium', 'small', 'big', 'fresh', 'chopped', 'sliced', 'whole']);
 /** Dishes whose describing word matters: a grilled cheese is not an ounce of cheese. */
-const DISH = new Set(['grilled cheese', 'baked bean', 'baked oat']);
+const DISH = new Set(['grilled cheese', 'baked bean', 'baked oat', 'grilled chicken sandwich', 'grilled chicken wrap', 'steamed dumpling']);
+/** True when the word at i only describes the food after it. */
+const describes = (t: string[], i: number) => DESCRIBE.has(t[i]) && ![2, 3].some((n) => DISH.has([t[i], ...t.slice(i + 1, i + n).map(key)].join(' ')));
 /** A typical cooked piece in grams, for "2 chicken breasts". Rough, so always marked to check. */
 const PIECE: Record<string, number> = { 's:chicken-breast-cooked': 170, 's:chicken-thigh-cooked-skinless': 113, 's:pork-chop-cooked': 145 };
 
@@ -50,6 +53,8 @@ function tokens(s: string): string[] {
     .normalize('NFD')
     .replace(/[\u0300-\u036f'’]/g, '')
     .replace(/&/g, ' and ')
+    // The burger, not a quarter of something.
+    .replace(/\bquarter pounder/g, 'quarterpounder')
     .replace(/\bfl\.? ?oz\b|\bfluid ounces?\b/g, ' floz ');
   return t.match(/\d+%|\d+\/\d+|\d*\.\d+|\d+|[a-z]+/g) ?? [];
 }
@@ -109,6 +114,9 @@ export function toServings(food: Food, n: number | null, unit: string | null, us
   // One banana or one can is a safe reading; one cup of rice or 2 cookies is only a starting point.
   if (n === null) return usual ? { servings: usual, check: false } : { servings: 1, check: measured || pizza || (s.n !== 1 && s.unit !== 'fl oz') };
   if (unit === 'serving') return { servings: n, check: false };
+  // "8 pieces of sushi" when a serving is "1 roll (6 pieces)".
+  const pieces = unit === 'piece' && /\((\d+) pieces\)/.exec(food.serving);
+  if (pieces) return { servings: n / Number(pieces[1]), check: false };
   if (unit === s.unit) return { servings: n / s.n, check: false };
   if (unit && unit in MASS) {
     // "12 oz coke" means fluid ounces.
@@ -130,7 +138,7 @@ export function toServings(food: Food, n: number | null, unit: string | null, us
 
 const nameKeys = (s: string) =>
   tokens(s.replace(/\(.*?\)/g, ' '))
-    .filter((w) => !DESCRIBE.has(w) || w === 'whole')
+    .filter((w, i, all) => !FILLER.has(w) && (w === 'whole' || !describes(all, i)))
     .map(key);
 
 type Lookup = (words: string[]) => Food | null;
@@ -140,7 +148,7 @@ function buildLookup(foods: Food[], learned: Record<string, string>): Lookup {
   const byName = new Map(foods.map((f) => [f.name, f]));
   const exact = new Map<string, Food>();
   // Later wins: everyday words, then full names, then my own foods, then what I picked by hand.
-  for (const [w, name] of Object.entries(MEAL_WORDS)) if (byName.has(name)) exact.set(tokens(w).map(key).join(' '), byName.get(name)!);
+  for (const [w, name] of [...Object.entries(DISH_WORDS), ...Object.entries(MEAL_WORDS)]) if (byName.has(name)) exact.set(tokens(w).map(key).join(' '), byName.get(name)!);
   const rows = foods.map((f) => ({ f, words: nameKeys(f.name) }));
   const own = (f: Food) => f.source === 'custom' || f.source === 'off' || f.id.startsWith('r:');
   for (const mine of [false, true])
@@ -152,14 +160,14 @@ function buildLookup(foods: Food[], learned: Record<string, string>): Lookup {
 
   return (words) => {
     const hit = exact.get(words.join(' '));
-    if (hit || words.includes('and')) return hit ?? null;
+    if (hit || words.includes('and') || words.includes('with')) return hit ?? null;
     let best: Food | null = null;
     let top = 0;
     for (const { f, words: name } of rows) {
       if (!words.every((w) => name.includes(w))) continue;
       const cover = words.length / name.length;
-      // Half a name is a guess: "french" is not French fries. Recipes need nearly all of it, or "chicken rice" would log a bowl recipe.
-      if ((f.source === 'recipe' ? cover >= 0.75 : cover > 0.5) && cover > top) (best = f), (top = cover);
+      // Half a name is a guess: "french" is not French fries. Recipes and dishes need nearly all of it, or "chicken rice" would log chicken fried rice.
+      if ((f.source === 'recipe' || f.id.startsWith('u:') ? cover > 0.75 : cover > 0.5) && cover > top) (best = f), (top = cover);
     }
     return best;
   };
@@ -191,10 +199,10 @@ export function mealParser(foods: Food[], { usual = {}, learned = {} }: MealOpti
         const w = t[j];
         const next = key(t[j + 1] ?? '');
         if (FILLER.has(w)) return true;
-        if (MEAL.has(w)) return t[j - 1] === 'for' || !next || FILLER.has(t[j + 1]) || numberAt(t[j + 1]) !== null;
+        if (MEAL.has(w) && t[j - 1] !== 'fruit') return t[j - 1] === 'for' || !next || FILLER.has(t[j + 1]) || numberAt(t[j + 1]) !== null;
         // "whole milk" is a name; "a whole avocado" is not.
         if (w === 'whole') return !find(['whole', next]);
-        return DESCRIBE.has(w) && !DISH.has(`${w} ${next}`);
+        return describes(t, j);
       };
       let i = 0;
       while (i < t.length) {
@@ -269,7 +277,7 @@ export function mealParser(foods: Food[], { usual = {}, learned = {} }: MealOpti
         const said = n !== null;
         const amt = toServings(food, n, unit, usual[food.id]);
         // "eggs" with no number is more than one, but how many?
-        if (!said && plural && !usual[food.id]) amt.check = true;
+        if (!said && plural && !usual[food.id] && !/s$/.test(food.name.replace(/ \(.*/, ''))) amt.check = true;
         out.push({ raw, phrase: words.join(' '), name: typed.join(' '), food, ...amt, said });
       }
     }

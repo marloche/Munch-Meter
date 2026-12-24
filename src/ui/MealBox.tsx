@@ -1,13 +1,20 @@
-// "What did you eat?": type or dictate a whole meal, check what it read, log it all. Plus one-tap usual meals.
+// The food box: type or dictate anything, check what it read, log it all. An extra on Today, or a whole meal in "Dinner was...".
 import { useEffect, useMemo, useState } from 'react';
-import { cloneEntries, entryFrom, MEALS, scale, totals, type Entry, type Food, type Meal } from '../logic/foods';
+import { entryFrom, scale, type Entry, type Food, type Meal } from '../logic/foods';
 import { mealParser } from '../logic/mealText';
-import { usualMeals } from '../logic/usuals';
-import { useAllFoods, useLastServings, useLog, useMealWords } from '../state';
+import { useAllFoods, useLastServings, useMealWords } from '../state';
 import { AddFood } from './AddFood';
 import { fmt, Seg, Stepper } from './bits';
+import { Icon } from './pixel';
 
-const LABEL = Object.fromEntries(MEALS.map((m) => [m.id, m.label.toLowerCase()])) as Record<Meal, string>;
+type Which = 'extra' | Exclude<Meal, 'snacks'>;
+/** An extra never ticks a meal off; picking a meal does. */
+const WHICH: { id: Which; label: string }[] = [
+  { id: 'extra', label: 'Extra' },
+  { id: 'breakfast', label: 'Breakfast' },
+  { id: 'lunch', label: 'Lunch' },
+  { id: 'dinner', label: 'Dinner' },
+];
 
 /** What I changed on a row, kept while I go on typing. */
 interface Fix {
@@ -16,17 +23,26 @@ interface Fix {
   drop?: boolean;
 }
 
-export function MealBox({ date, nowMeal, onLog }: { date: string; nowMeal: Meal; onLog: (add: Entry[], msg: string) => void }) {
+export function MealBox({
+  meal: fixed,
+  placeholder,
+  onLog,
+  onScan,
+}: {
+  /** Log to this meal. Without it the box logs extras, or the meal I pick. */
+  meal?: Meal;
+  placeholder: string;
+  onLog: (add: Entry[], msg: string) => void;
+  onScan: () => void;
+}) {
   const { list } = useAllFoods();
-  const [log] = useLog();
   const [usual, setUsual] = useLastServings();
   const [learned, setLearned] = useMealWords();
   const [text, setText] = useState('');
   const [settled, setSettled] = useState('');
   const [fixes, setFixes] = useState<Record<string, Fix>>({});
-  const [picked, setPicked] = useState<Meal | null>(null);
+  const [picked, setPicked] = useState<Which>('extra');
   const [swap, setSwap] = useState<{ key: string; phrase: string; query: string } | null>(null);
-  const meal = picked ?? nowMeal;
 
   // Read after a short pause, so half-typed words don't flash as "not found".
   useEffect(() => {
@@ -58,47 +74,31 @@ export function MealBox({ date, nowMeal, onLog }: { date: string; nowMeal: Meal;
   const found = rows.flatMap((r) => (r.food ? [{ ...r, food: r.food }] : []));
   const missing = rows.filter((r) => !r.food);
   const sum = found.reduce((n, r) => n + r.food.kcal * r.servings, 0);
-  const eaten = (log[date] ?? []).some((e) => e.meal === meal);
-  const usuals = useMemo(() => (eaten ? [] : usualMeals(log, date, meal)), [eaten, log, date, meal]);
 
   const logAll = () => {
-    const add = found.map((r) => entryFrom(r.food, r.servings, meal));
+    const extra = !fixed && picked === 'extra';
+    const meal = fixed ?? (picked === 'extra' ? 'snacks' : picked);
+    const add = found.map((r) => ({ ...entryFrom(r.food, r.servings, meal), ...(extra ? { extra } : {}) }));
     setUsual((prev) => ({ ...prev, ...Object.fromEntries(found.map((r) => [r.food.id, r.servings])) }));
-    onLog(add, `Added ${add.length} to ${LABEL[meal]}`);
+    onLog(add, extra ? `Added ${add.length} extra` : `Logged ${meal === 'snacks' ? 'snack' : meal}`);
     // What it couldn't find stays in the box, so nothing gets lost.
     const rest = missing.map((r) => r.raw).join(', ');
     setText(rest);
     setSettled(rest);
     setFixes({});
+    setPicked('extra');
   };
 
   return (
-    <section className="card meal-box" aria-label="Log a meal">
-      <h2>What did you eat?</h2>
-      <textarea
-        aria-label="What did you eat?"
-        placeholder="3 eggs, 2 toast, cup of rice"
-        rows={2}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
-      <Seg label="Meal" value={meal} onChange={setPicked} options={MEALS.map((m) => ({ id: m.id, label: m.label }))} />
-
-      {!text.trim() &&
-        usuals.map((u) => (
-          <button key={u.key} className="usual" onClick={() => onLog(cloneEntries(u.entries, meal), `Added your usual ${LABEL[meal]}`)}>
-            <span className="food-main">
-              <span className="food-name">Usual {LABEL[meal]}</span>
-              <span className="food-sub">{u.entries.map((e) => e.name).join(' + ')}</span>
-            </span>
-            <span className="food-nums">
-              <span>
-                <b>{fmt(totals(u.entries).kcal)}</b> kcal
-              </span>
-              <span>Tap to log</span>
-            </span>
-          </button>
-        ))}
+    <section className={`meal-box ${fixed ? '' : 'card'}`} aria-label={fixed ? 'Type or say it' : 'Anything extra'}>
+      <div className="ask">
+        <textarea aria-label={fixed ? 'What was it?' : 'Anything extra?'} placeholder={placeholder} rows={text.length > 24 ? 3 : 1} value={text} onChange={(e) => setText(e.target.value)} />
+        <button className="action" onClick={onScan}>
+          <Icon name="scan" size={20} />
+          Scan
+        </button>
+      </div>
+      {!fixed && text.trim() !== '' && <Seg label="Which meal" value={picked} onChange={setPicked} options={WHICH} />}
 
       {rows.length > 0 && (
         <ul className="meal-rows">

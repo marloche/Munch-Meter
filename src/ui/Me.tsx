@@ -6,6 +6,8 @@ import { feetIn } from '../logic/units';
 import { useProfile, useSettings, useSupplements, useTargets } from '../state';
 import { fmt, Mascot, NumField, num, Seg } from './bits';
 import { MyFoods } from './MyFoods';
+import { foodsLine } from '../logic/ticks';
+import { NormalDaySetup, useNormalMeals } from './Ticks';
 
 const PREFIX = 'munch-meter:';
 
@@ -15,6 +17,8 @@ export function Me() {
   const [supps, setSupps] = useSupplements();
   const [settings, setSettings] = useSettings();
   const [msg, setMsg] = useState('');
+  const normal = useNormalMeals();
+  const [editNormal, setEditNormal] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const ft = Math.floor(p.heightIn / 12);
   const inch = Math.round(p.heightIn - ft * 12);
@@ -51,6 +55,7 @@ export function Me() {
     }
   };
 
+  if (editNormal) return <NormalDaySetup onDone={() => setEditNormal(false)} />;
   return (
     <div className="page">
       <h1 className="page-title">Me</h1>
@@ -102,6 +107,14 @@ export function Me() {
           Estimates, not medical advice. Your weigh-in trend is the real judge: the weekly check-in nudges this for you. Protein uses your current
           weight ({Math.round(t.currentLb)} lb).
         </p>
+      </section>
+
+      <section className="card form">
+        <h2>Your normal day</h2>
+        <p className="hint">{normal ? Object.values(normal).filter((m) => m.length).map(foodsLine).join(' · ') : 'Not set yet.'}</p>
+        <button className="btn" onClick={() => setEditNormal(true)}>
+          Change it
+        </button>
       </section>
 
       <section className="card form">

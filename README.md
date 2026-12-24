@@ -3,8 +3,9 @@
 A calorie and macro tracker for a lean bulk, as an installable web app (PWA). Built for one person, on an iPhone.
 
 - **Today:** calorie ring with Munch the rice ball, protein/carbs/fat bars, supplement checkboxes (creatine etc.), meals.
-- **What did you eat?:** type or dictate a whole meal ("3 eggs, 2 toast, cup of rice"), check it, log it. Meals you repeat show up as one-tap usuals.
-- **Add food:** 150+ built-in staples, recents, favorites, recipes, my foods, quick add, barcode scan, and Open Food Facts search.
+- **Tick list:** set your normal day once (filled in from the prep plan), then tick each meal, or all of them at once. "Ate something else" offers a size (400 / 700 / 1,000 kcal), meals you had before, typing, or a scan. An empty yesterday can be filled in with one tap. Nothing counts without a tap.
+- **Anything extra?:** type or dictate food ("3 eggs, 2 toast, cup of rice"), check it, log it. Extras never tick a meal off.
+- **Add food:** 400+ built-in foods and dishes, recents, favorites, recipes, my foods, quick add, barcode scan, and Open Food Facts search.
 - **Weight:** daily weigh-ins, 7-day trend chart, weeks to goal, and a weekly check-in that suggests a calorie change.
 - **Prep:** recipes (batches), a weekly prep plan, and the grocery list it makes, with package prices against a weekly budget.
 - **Me:** targets (Mifflin-St Jeor × activity + surplus), profile, supplements, export/import backup.
@@ -35,4 +36,5 @@ After an update, fully close and reopen the home-screen app to pick up the new b
 ## Data sources
 
 - Built-in foods: approximate values based on USDA FoodData Central averages.
+- Dishes (`src/data/dishes.ts`): USDA FoodData Central, FNDDS 2021-2023, public domain. Made by `scripts/usda-dishes.mjs` from a hand-picked list; the script says how to run it.
 - Online foods: [Open Food Facts](https://world.openfoodfacts.org), licensed under the Open Database License (ODbL).

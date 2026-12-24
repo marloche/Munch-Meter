@@ -4,12 +4,14 @@ import { addDays, dayKey, niceDay } from '../logic/dates';
 import { cloneEntries, MEALS, nudgeEntry, reserve, savableItems, streak, suppStreak, totals, uid, type Entry, type Meal } from '../logic/foods';
 import { weekSummary } from '../logic/summary';
 import { fmtServings } from '../logic/units';
-import { useLog, useRecipes, useSupplements, useSuppLog, useTargets } from '../state';
+import { mealEntries, missedYesterday } from '../logic/ticks';
+import { useLog, useMissedSeen, useNormalDay, useRecipes, useSkips, useSupplements, useSuppLog, useTargets } from '../state';
 import { fmt, fmt1, MacroBar, Mascot, MOOD_LABEL, moodFor, Ring, Seg, Sheet, Stepper } from './bits';
 import { Icon, MEAL_ICON } from './pixel';
 import { AddFood } from './AddFood';
 import { CheckInCard } from './CheckIn';
 import { MealBox } from './MealBox';
+import { MealWasSheet, MissedCard, mealName, NormalDaySetup, TickCard, useNormalMeals } from './Ticks';
 
 export function mealForNow(d = new Date()): Meal {
   const h = d.getHours();
@@ -28,7 +30,12 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
   const [supps] = useSupplements();
   const [suppLog, setSuppLog] = useSuppLog();
   const t = useTargets();
-  const [adding, setAdding] = useState<{ meal: Meal; scan?: boolean } | null>(null);
+  const [adding, setAdding] = useState<{ meal: Meal; scan?: boolean; extra?: boolean } | null>(null);
+  const [normal] = useNormalDay();
+  const normalMeals = useNormalMeals();
+  const [skipLog, setSkips] = useSkips();
+  const [missedSeen, setMissedSeen] = useMissedSeen();
+  const [other, setOther] = useState<Meal | null>(null);
   const [editing, setEditing] = useState<Entry | null>(null);
   const [mealMenu, setMealMenu] = useState<Meal | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
@@ -60,11 +67,28 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
       return { ...prev, [date]: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] };
     });
 
+  const skips = skipLog[date] ?? [];
+  const setSkip = (meal: Meal, on: boolean) =>
+    setSkips((prev) => ({ ...prev, [date]: [...(prev[date] ?? []).filter((m) => m !== meal), ...(on ? [meal] : [])] }));
+  /** Adds entries with an Undo note. */
+  const logAdd = (add: Entry[], msg: string, day = date) => {
+    addTo(day, add);
+    say({ msg, revert: () => removeIds(day, add.map((e) => e.id)) });
+  };
+  const untick = (meal: Meal) => {
+    const gone = mealEntries(entries, meal);
+    removeIds(date, gone.map((e) => e.id));
+    say({ msg: `Unticked ${mealName(meal).toLowerCase()}`, revert: () => addTo(date, gone) });
+  };
+
   const nudge = (kcal: number) => {
     const e = nudgeEntry(kcal, nowMeal);
-    addTo(date, [e]);
-    say({ msg: `Added ${kcal} kcal to ${MEAL_LABEL[nowMeal]}`, revert: () => removeIds(date, [e.id]) });
+    logAdd([e], `Added ${kcal} kcal`);
   };
+
+  if (!normalMeals) return <NormalDaySetup />;
+  const yesterday = addDays(today, -1);
+  const normalAll = MEALS.flatMap(({ id }) => normalMeals[id]);
 
   return (
     <div className="page">
@@ -80,36 +104,44 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
         </button>
       </header>
 
+      {date === today && missedYesterday(normal, log, skipLog, today, missedSeen) && (
+        <MissedCard
+          kcal={totals(normalAll).kcal}
+          onYes={() => logAdd(MEALS.flatMap(({ id }) => cloneEntries(normalMeals[id], id)), 'Filled in yesterday', yesterday)}
+          onNo={() => {
+            setMissedSeen(() => yesterday);
+            setDate(yesterday);
+          }}
+        />
+      )}
+
       <section className="card hero">
         <div className="hero-nums">
-          <div className="label">Calories eaten</div>
           <div className="big">{fmt(sum.kcal)}</div>
           <div className="of">of {fmt(t.kcal)} kcal</div>
-          <div className="left">{left >= 0 ? `${fmt(left)} kcal to go` : `${fmt(-left)} kcal over target`}</div>
+          <div className="left">{left >= 0 ? `${fmt(left)} to go` : `${fmt(-left)} over target`}
+            {days > 1 && <span className="streak"> · {days} days in a row</span>}</div>
           <div className="mood-label">{MOOD_LABEL[mood]}</div>
-          {days > 1 && <div className="streak">Streak: {days} days logged in a row</div>}
         </div>
         <Ring value={sum.kcal} target={t.kcal}>
           <Mascot mood={mood} ratio={ratio} size={78} />
         </Ring>
       </section>
 
-      <MealBox
-        key={date}
-        date={date}
-        nowMeal={nowMeal}
-        onLog={(add, msg) => {
-          addTo(date, add);
-          say({ msg, revert: () => removeIds(date, add.map((e) => e.id)) });
-        }}
+      <TickCard
+        normal={normalMeals}
+        entries={entries}
+        skips={skips}
+        onAdd={logAdd}
+        onUntick={untick}
+        onUnskip={(m) => setSkip(m, false)}
+        onOther={setOther}
       />
 
+      <MealBox key={date} placeholder="Anything extra? Type or say it" onLog={logAdd} onScan={() => setAdding({ meal: 'snacks', scan: true, extra: true })} />
+
       <section className="actions" aria-label="Quick actions">
-        <button className="action" onClick={() => setAdding({ meal: nowMeal, scan: true })}>
-          <Icon name="scan" size={22} />
-          Scan
-        </button>
-        <button className="action" onClick={() => setAdding({ meal: nowMeal })}>
+        <button className="action" onClick={() => setAdding({ meal: 'snacks', extra: true })}>
           <Icon name="glass" size={22} />
           Search
         </button>
@@ -254,7 +286,30 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
         </div>
       )}
 
-      {adding && <AddFood date={date} meal={adding.meal} startScan={adding.scan} onClose={() => setAdding(null)} />}
+      {other && (
+        <MealWasSheet
+          date={date}
+          meal={other}
+          normal={normalMeals[other]}
+          onAdd={(add, msg) => {
+            setSkip(other, false);
+            logAdd(add, msg);
+            setOther(null);
+          }}
+          onSkip={() => {
+            const meal = other;
+            setSkip(meal, true);
+            say({ msg: `Skipped ${mealName(meal).toLowerCase()}`, revert: () => setSkip(meal, false) });
+            setOther(null);
+          }}
+          onScan={() => {
+            setAdding({ meal: other, scan: true });
+            setOther(null);
+          }}
+          onClose={() => setOther(null)}
+        />
+      )}
+      {adding && <AddFood date={date} meal={adding.meal} extra={adding.extra} startScan={adding.scan} onClose={() => setAdding(null)} />}
       {mealMenu && (
         <MealSheet
           date={date}
@@ -379,7 +434,8 @@ function EntrySheet({
   const [meal, setMeal] = useState<Meal>(entry.meal);
   const [day, setDay] = useState(date);
   const today = dayKey();
-  const next = { ...reserve(entry, servings), meal };
+  // Moved to another meal, an extra becomes part of that meal.
+  const next: Entry = { ...reserve(entry, servings), meal, extra: meal === entry.meal ? entry.extra : undefined };
   return (
     <Sheet title={entry.name} onClose={onClose}>
       <div className="pick">
