@@ -3,15 +3,19 @@ import { useMemo, useState } from 'react';
 import { uid, type Food } from '../logic/foods';
 import { batchTotals, groceryList, lineCost, planTotals, recipeFoodId, type Recipe } from '../logic/recipes';
 import { fmtServings, lbOz } from '../logic/units';
+import { ITEMS } from '../data/routine';
 import { findIngredient, ingredientName } from '../logic/pantry';
-import { useAllFoods, useGroceryChecked, useGroceryExtras, usePlan, usePrices, useRecipes, useSettings, useTargets } from '../state';
+import { easierOnly, has, lineFood, listed, stock, weekPlan } from '../logic/routine';
+import { useAllFoods, useGroceryChecked, useGroceryExtras, usePantry, usePlan, usePrices, useRecipes, useRoutine, useSettings, useTargets } from '../state';
 import { AddFood } from './AddFood';
 import { fmt, fmt1, NumField, num, Seg, Sheet, Stepper } from './bits';
+import { RoutinePrep } from './Routine';
 
 type Tab = 'plan' | 'groceries' | 'recipes';
 
 export function Prep() {
   const [tab, setTab] = useState<Tab>('plan');
+  const [routine] = useRoutine();
   return (
     <div className="page">
       <h1 className="page-title">Meal prep</h1>
@@ -25,7 +29,7 @@ export function Prep() {
           { id: 'recipes', label: 'Recipes' },
         ]}
       />
-      {tab === 'plan' && <Plan />}
+      {tab === 'plan' && (routine?.on ? <RoutinePrep /> : <Plan />)}
       {tab === 'groceries' && <Groceries />}
       {tab === 'recipes' && <Recipes />}
     </div>
@@ -121,6 +125,10 @@ function Groceries() {
   const [prices, setPrices] = usePrices();
   const [settings] = useSettings();
   const [pricing, setPricing] = useState<string | null>(null);
+  const [routine] = useRoutine();
+  const [pantryList, setPantry] = usePantry();
+  const pantry = useMemo(() => new Set(pantryList), [pantryList]);
+  const on = routine?.on ? routine : null;
   const addExtra = () => {
     const name = extra.trim();
     if (!name) return;
@@ -129,7 +137,19 @@ function Groceries() {
     setExtras((prev) => (prev.some((x) => x.id === id) ? prev : [...prev, { id, name: id.startsWith('x:') ? name : ingredientName(id) }]));
     setExtra('');
   };
-  const lines = groceryList(plan, recipeMap, byId);
+  // On the routine, the list is one week of it. My own plan waits until I switch back.
+  const lines = groceryList(on ? weekPlan(on.avoid, byId, on.scoop) : plan, recipeMap, byId);
+  const buys = (foodId: string) => (on ? (ITEMS[lineFood(foodId, on.scoop)]?.pantry ?? []) : []);
+  const covered = new Set(lines.flatMap((l) => buys(l.foodId)));
+  const loose = extras.filter((x) => !covered.has(x.id));
+  const spare = on ? easierOnly(on.avoid, pantry).filter((id) => !extras.some((x) => x.id === ITEMS[id].pantry[0])) : [];
+  /** Bought means it's in the house, so the routine stops marking it as out. */
+  const bought = (foodId: string) => {
+    const ids = buys(foodId);
+    if (!ids.length) return;
+    setPantry((prev) => stock(prev, lineFood(foodId, on?.scoop), true));
+    setExtras((prev) => prev.filter((x) => !ids.includes(x.id)));
+  };
   const costs = lines.map((l) => lineCost(l, prices[l.foodId]));
   const total = costs.reduce((s, c) => s + (c?.cost ?? 0), 0);
   const unpriced = costs.filter((c) => !c).length;
@@ -151,22 +171,29 @@ function Groceries() {
       </section>
       <ul className="grocery">
         {lines.map((l, i) => {
-          const on = checked.includes(l.foodId);
+          const got = checked.includes(l.foodId);
+          const out = !!on && !has(lineFood(l.foodId, on.scoop), pantry);
           const c = costs[i];
           const looksCountable = !/\b(oz|cup|tbsp|tsp|g)\b/.test(l.serving);
           return (
-            <li key={l.foodId} className={on ? 'done' : ''}>
+            <li key={l.foodId} className={got ? 'done' : ''}>
               <button
                 className="check"
                 role="checkbox"
-                aria-checked={on}
-                aria-label={l.name}
-                onClick={() => setChecked((prev) => (on ? prev.filter((x) => x !== l.foodId) : [...prev, l.foodId]))}
+                aria-checked={got}
+                aria-label={out ? `${l.name}, out` : l.name}
+                onClick={() => {
+                  setChecked((prev) => (got ? prev.filter((x) => x !== l.foodId) : [...prev, l.foodId]));
+                  if (!got) bought(l.foodId);
+                }}
               >
-                {on ? '✓' : ''}
+                {got ? '✓' : ''}
               </button>
               <div className="food-main">
-                <span className="food-name">{l.name}</span>
+                <span className="food-name">
+                  {l.name}
+                  {out && <em className="out-tag"> out</em>}
+                </span>
                 <span className="food-sub">
                   {looksCountable ? `${fmtServings(Math.ceil(l.servings * 4) / 4)} × ${l.serving}` : `${fmtServings(l.servings)} × ${l.serving}`}
                   {l.grams ? (l.buyGrams > l.grams + 1 ? ` · ${lbOz(l.grams)} cooked ≈ ${lbOz(l.buyGrams)} raw` : ` · ${lbOz(l.grams)}`) : ''}
@@ -180,6 +207,12 @@ function Groceries() {
         })}
       </ul>
       {lines.length === 0 && <p className="empty">The list fills in from your plan.</p>}
+      {on && <p className="hint">One week of the routine. Leave what you still have enough of.</p>}
+      {spare.length > 0 && (
+        <button className="btn wide tall" onClick={() => setExtras((prev) => [...prev, ...spare.map((id) => ({ id: ITEMS[id].pantry[0], name: ingredientName(ITEMS[id].pantry[0]) }))])}>
+          Add {listed(spare.map((id) => ITEMS[id].name))} for the easier meals
+        </button>
+      )}
 
       <h3 className="list-head">Extras</h3>
       <form
@@ -194,16 +227,19 @@ function Groceries() {
           Add
         </button>
       </form>
-      {extras.length > 0 ? (
+      {loose.length > 0 ? (
         <ul className="grocery">
-          {extras.map((x) => (
+          {loose.map((x) => (
             <li key={x.id} className={x.done ? 'done' : ''}>
               <button
                 className="check"
                 role="checkbox"
                 aria-checked={!!x.done}
                 aria-label={x.name}
-                onClick={() => setExtras((prev) => prev.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)))}
+                onClick={() => {
+                  setExtras((prev) => prev.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)));
+                  if (on && !x.done && !x.id.startsWith('x:')) setPantry((prev) => (prev.includes(x.id) ? prev : [...prev, x.id]));
+                }}
               >
                 {x.done ? '✓' : ''}
               </button>

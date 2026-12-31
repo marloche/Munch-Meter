@@ -2110,3 +2110,314 @@ button.dayplan-food .food-main {
   display: block;
   flex: none;
 }
+
+/* ---------- The daily routine ---------- */
+.app main.morning {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 18px);
+}
+.morning-mid {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+}
+.morning-mid h1 {
+  font-size: 4rem;
+  line-height: 1;
+  color: var(--title);
+  text-shadow: 3px 3px 0 var(--shadow);
+}
+.morning-mid h1 span {
+  display: block;
+  margin-bottom: 6px;
+  font-family: var(--pixel);
+  font-size: 1.375rem;
+  font-weight: 500;
+  color: var(--ink);
+  text-shadow: none;
+}
+.morning-art {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+}
+.morning-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.btn.big-go,
+.tick-card .btn.big-go {
+  min-height: 62px;
+  font-size: 1.375rem;
+}
+.btn.tall {
+  padding: 10px 16px;
+}
+.two {
+  display: flex;
+  gap: 12px;
+}
+.two .btn {
+  flex: 1;
+  min-height: 50px;
+  padding: 0 8px;
+}
+.two.ends .btn {
+  flex: none;
+}
+.two.ends {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+.amounts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.amounts li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 5px 0;
+  font-size: 1.0625rem;
+}
+.amounts li + li {
+  border-top: 2px dotted var(--line);
+}
+.amounts b {
+  flex: none;
+  min-width: 5.1rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+.amounts span {
+  flex: 1;
+}
+.amounts em,
+.out-tag {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--danger);
+}
+.amounts .out span {
+  color: var(--ink-2);
+}
+.dish-sum {
+  margin: 8px 0 0;
+  padding-top: 10px;
+  border-top: 2px solid var(--line);
+  font-size: 1.0625rem;
+  color: var(--ink-2);
+}
+.dish-sum.bare {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.dish-sum b {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+.dish-sum:not(.bare) b + b {
+  margin-left: 14px;
+}
+.missing-note {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--well);
+  box-shadow: var(--frame-sm);
+}
+.missing-note p {
+  margin: 0;
+}
+.missing-note .btn {
+  padding: 0 4px;
+}
+.missing-note .btn:first-child:not(.ghost) {
+  flex: 1.5;
+}
+.app main.morning.tight {
+  gap: 11px;
+}
+.tight .morning-mid {
+  gap: 6px;
+}
+.tight .amounts li {
+  padding: 3px 0;
+}
+.tight .missing-note {
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+}
+.missing-note .muted {
+  display: block;
+}
+.on-list {
+  flex: 1;
+  align-self: center;
+  font-weight: 600;
+  color: var(--p);
+}
+.day-type {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-top: 8px;
+  color: var(--ink);
+}
+.step-time {
+  flex: none;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+.routine .tick-row.now {
+  padding-bottom: 14px;
+}
+.routine .tick-row.now .missing-note {
+  margin: 4px 0 12px;
+}
+.routine .two .btn {
+  margin: 0;
+  min-height: 54px;
+  font-size: 1rem;
+}
+.routine .tick-row.late .supp-name,
+.routine .tick-row.late .px-slot {
+  opacity: 0.6;
+}
+.paused {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.paused p {
+  margin: 0;
+}
+.versus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.versus > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 4px;
+  text-align: center;
+  background: var(--card);
+  box-shadow: var(--frame-sm);
+}
+.versus > div > span:last-child {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+.versus .was {
+  opacity: 0.7;
+}
+.versus .is {
+  box-shadow: var(--frame-gold);
+}
+.versus .arrow {
+  font-size: 1.75rem;
+  color: var(--accent);
+}
+.sheet-body > * {
+  flex-shrink: 0;
+}
+.exit {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 0;
+  background: var(--card);
+  box-shadow: var(--frame-sm);
+  color: var(--ink);
+  text-align: left;
+}
+.exit b,
+.exit small {
+  display: block;
+}
+.exit b {
+  font-weight: 700;
+  font-size: 1.0625rem;
+}
+.exit small {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+.emergency {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+.emergency a {
+  color: var(--accent);
+  font-weight: 700;
+}
+.chip-btn.gone {
+  color: var(--danger);
+  background: var(--well);
+}
+.had .had-dish {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+.had .had-dish b {
+  display: block;
+  font-size: 1rem;
+}
+.hint.block {
+  display: block;
+}
+.prep-steps {
+  margin: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.prep-steps li {
+  position: relative;
+  padding: 10px 0 10px 40px;
+  counter-increment: step;
+}
+.prep-steps li + li {
+  border-top: 2px dotted var(--line);
+}
+.prep-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 8px;
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--accent);
+}
+.prep-steps b,
+.prep-steps span {
+  display: block;
+}
+.prep-steps span {
+  color: var(--ink-2);
+}

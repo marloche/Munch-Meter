@@ -40,6 +40,8 @@ export interface Entry {
   fat: number;
   /** On top of the meal: counts for the day, but doesn't tick the meal off. */
   extra?: boolean;
+  /** Logged from the daily routine: which meal it ticks, and what that meal was called. */
+  step?: { id: string; as: string };
 }
 
 export interface Totals {

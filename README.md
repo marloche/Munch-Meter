@@ -3,7 +3,8 @@
 A calorie and macro tracker for a lean bulk, as an installable web app (PWA). Built for one person, on an iPhone.
 
 - **Today:** calorie ring with Munch the rice ball, protein/carbs/fat bars, supplement checkboxes (creatine etc.), meals.
-- **Tick list:** set your normal day once (filled in from the prep plan), then tick each meal, or all of them at once. "Ate something else" offers a size (400 / 700 / 1,000 kcal), meals you had before, typing, or a scan. An empty yesterday can be filled in with one tap. Nothing counts without a tap.
+- **The routine:** the same meals every day, set for lifting and rest days (about 2,750 to 2,790 kcal). The first open each morning shows one page: "I start my day with" and the first meal. Today then lights up the next meal. "Don't feel like it" offers an easier version, not a skip; the ways out are being sick, a food that felt bad, or not having the food. A missed meal is never added to a later one. It marks what you're out of, fills the grocery list, and Prep shows the weekly cook. Data in `src/data/routine.ts`, rules in `src/logic/routine.ts`. Switch it on or off in Me.
+- **Tick list (your normal day):** set your normal day once (filled in from the prep plan), then tick each meal, or all of them at once. "Ate something else" offers a size (400 / 700 / 1,000 kcal), meals you had before, typing, or a scan. An empty yesterday can be filled in with one tap. Nothing counts without a tap.
 - **Anything extra?:** type or dictate food ("3 eggs, 2 toast, cup of rice"), check it, log it. Extras never tick a meal off.
 - **Add food:** 400+ built-in foods and dishes, recents, favorites, recipes, my foods, quick add, barcode scan, and Open Food Facts search.
 - **Weight:** daily weigh-ins, 7-day trend chart, weeks to goal, and a weekly check-in that suggests a calorie change.

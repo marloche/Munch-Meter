@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from './pixel';
 import { dayKey } from '../logic/dates';
+import { showMorning } from '../logic/routine';
+import { useRoutine } from '../state';
 import { Cook, type CookView } from './Cook';
 import { Me } from './Me';
 import { Prep } from './Prep';
+import { Morning, RoutineStart, useRoutineSwitch } from './Routine';
 import { useSoundCues } from './sound';
 import { useTheme } from './theme';
-import { Today } from './Today';
+import { Today, type Undo } from './Today';
 import { Weight } from './Weight';
 
 type Tab = 'today' | 'cook' | 'prep' | 'weight' | 'me';
@@ -25,9 +28,20 @@ export function App() {
   const [tab, setTab] = useState<Tab>('today');
   const [date, setDate] = useState(dayKey());
   const [cookView, setCookView] = useState<CookView>('plan');
+  const [note, setNote] = useState<Undo | null>(null);
+  const [, wake] = useState(0);
+  const [routine] = useRoutine();
+  const { start, stop } = useRoutineSwitch();
   const nav = useRef<HTMLElement>(null);
+  // Full screen, before anything else: the offer to start the routine (once), then its morning page (once a day).
+  const cover = routine === null ? 'start' : showMorning(routine, dayKey(), new Date().getHours()) ? 'morning' : null;
   useSoundCues();
   useTheme();
+
+  // In braces: newer browsers return a promise here, and React would take it for a cleanup function.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [cover]);
 
   // Bars that float above the tab bar (Pantry's) need its height, which grows with iOS text size.
   useEffect(() => {
@@ -36,9 +50,9 @@ export function App() {
     const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--tabbar-h', `${el.offsetHeight}px`));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [cover]);
 
-  // Coming back to the app on a new day jumps to the new day.
+  // Coming back to the app on a new day jumps to the new day, and to the morning page once it's morning.
   useEffect(() => {
     let last = dayKey();
     const onShow = () => {
@@ -48,10 +62,28 @@ export function App() {
         last = now;
         setDate(now);
       }
+      wake((n) => n + 1);
     };
     document.addEventListener('visibilitychange', onShow);
     return () => document.removeEventListener('visibilitychange', onShow);
   }, []);
+
+  if (cover)
+    return (
+      <div className="app">
+        {cover === 'start' ? (
+          <RoutineStart onStart={start} onKeep={stop} />
+        ) : (
+          <Morning
+            onDone={(done) => {
+              setNote(done ?? null);
+              setDate(dayKey());
+              setTab('today');
+            }}
+          />
+        )}
+      </div>
+    );
 
   return (
     <div className="app">
@@ -60,6 +92,7 @@ export function App() {
           <Today
             date={date}
             setDate={setDate}
+            note={note}
             goPlan={() => {
               setCookView('plan');
               setTab('cook');
@@ -73,7 +106,10 @@ export function App() {
       </main>
       <nav className="tabs" aria-label="Sections" ref={nav}>
         {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
+          <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => {
+            setNote(null);
+            setTab(t.id);
+          }}>
             <span className="px-slot">
               <Icon name={ICONS[t.id]} size={24} />
             </span>

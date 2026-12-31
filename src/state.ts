@@ -1,5 +1,6 @@
 // App state: one shared, persisted store per kind of data (see store.ts for the key prefix).
 import { useMemo } from 'react';
+import type { Routine, RoutineDays } from './logic/routine';
 import { load, save, sharedStored } from './store';
 import { STAPLES } from './data/staples';
 import { DISHES } from './data/dishes';
@@ -86,6 +87,11 @@ export const useNormalDay = sharedStored<NormalDay | null>('normal-day', null);
 export const useSkips = sharedStored<Skips>('skips', {});
 /** The last empty yesterday I answered "Not really" to, so it isn't asked twice. */
 export const useMissedSeen = sharedStored<string>('missed-seen', '');
+
+/** The daily routine. Null until I start it or say no. */
+export const useRoutine = sharedStored<Routine | null>('routine', null);
+/** Per day: lifting or not, and meals I couldn't have. */
+export const useRoutineDays = sharedStored<RoutineDays>('routine-days', {});
 
 export interface DayPlanMeal extends PlannedMeal {
   id: string;

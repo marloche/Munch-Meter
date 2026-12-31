@@ -7,6 +7,7 @@ import { useProfile, useSettings, useSupplements, useTargets } from '../state';
 import { fmt, Mascot, NumField, num, Seg } from './bits';
 import { MyFoods } from './MyFoods';
 import { foodsLine } from '../logic/ticks';
+import { RoutineSettings } from './Routine';
 import { NormalDaySetup, useNormalMeals } from './Ticks';
 
 const PREFIX = 'munch-meter:';
@@ -108,6 +109,8 @@ export function Me() {
           weight ({Math.round(t.currentLb)} lb).
         </p>
       </section>
+
+      <RoutineSettings />
 
       <section className="card form">
         <h2>Your normal day</h2>

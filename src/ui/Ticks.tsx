@@ -148,11 +148,11 @@ export function MealWasSheet({
   );
 }
 
-export function MissedCard({ kcal, onYes, onNo }: { kcal: number; onYes: () => void; onNo: () => void }) {
+export function MissedCard({ ask, kcal, onYes, onNo }: { ask: string; kcal: number; onYes: () => void; onNo: () => void }) {
   return (
     <section className="card missed" aria-label="Yesterday">
       <h2>Yesterday's empty</h2>
-      <p className="muted">Was it your normal day?</p>
+      <p className="muted">{ask}</p>
       <div className="missed-two">
         {kcal > 0 && (
           <button className="btn primary" onClick={onYes}>

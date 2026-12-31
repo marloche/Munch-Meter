@@ -4,13 +4,15 @@ import { addDays, dayKey, niceDay } from '../logic/dates';
 import { cloneEntries, MEALS, nudgeEntry, reserve, savableItems, streak, suppStreak, totals, uid, type Entry, type Meal } from '../logic/foods';
 import { weekSummary } from '../logic/summary';
 import { fmtServings } from '../logic/units';
+import { emptyYesterday, routineCovers } from '../logic/routine';
 import { mealEntries, missedYesterday } from '../logic/ticks';
-import { useLog, useMissedSeen, useNormalDay, useRecipes, useSkips, useSupplements, useSuppLog, useTargets } from '../state';
+import { useLog, useMissedSeen, useNormalDay, useRecipes, useRoutine, useSkips, useSupplements, useSuppLog, useTargets } from '../state';
 import { fmt, fmt1, MacroBar, Mascot, MOOD_LABEL, moodFor, Ring, Seg, Sheet, Stepper } from './bits';
 import { Icon, MEAL_ICON } from './pixel';
 import { AddFood } from './AddFood';
 import { CheckInCard } from './CheckIn';
 import { MealBox } from './MealBox';
+import { nextLine, RoutineCard, useRoutineDay, useRoutineEntries } from './Routine';
 import { MealWasSheet, MissedCard, mealName, NormalDaySetup, TickCard, useNormalMeals } from './Ticks';
 
 export function mealForNow(d = new Date()): Meal {
@@ -20,12 +22,12 @@ export function mealForNow(d = new Date()): Meal {
 
 const MEAL_LABEL = Object.fromEntries(MEALS.map((m) => [m.id, m.label])) as Record<Meal, string>;
 
-interface Undo {
+export interface Undo {
   msg: string;
   revert?: () => void;
 }
 
-export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: string) => void; goPlan: () => void }) {
+export function Today({ date, setDate, goPlan, note }: { date: string; setDate: (d: string) => void; goPlan: () => void; note?: Undo | null }) {
   const [log, setLog] = useLog();
   const [supps] = useSupplements();
   const [suppLog, setSuppLog] = useSuppLog();
@@ -39,6 +41,9 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
   const [editing, setEditing] = useState<Entry | null>(null);
   const [mealMenu, setMealMenu] = useState<Meal | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
+  const [routine] = useRoutine();
+  const plan = useRoutineDay(date);
+  const fillYesterday = useRoutineEntries(addDays(dayKey(), -1));
   const timer = useRef<number>(0);
   const today = dayKey();
   const entries = log[date] ?? [];
@@ -51,12 +56,16 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
   const week = weekSummary(log, today, t.kcal);
   const nowMeal = date === today ? mealForNow() : 'snacks';
 
-  useEffect(() => () => window.clearTimeout(timer.current), []);
   const say = (u: Undo) => {
     setUndo(u);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setUndo(null), 6000);
   };
+  // What I did on the morning page can be undone here.
+  useEffect(() => {
+    if (note) say(note);
+    return () => window.clearTimeout(timer.current);
+  }, []);
 
   const addTo = (day: string, add: Entry[]) => setLog((prev) => ({ ...prev, [day]: [...(prev[day] ?? []), ...add] }));
   const removeIds = (day: string, ids: string[]) => setLog((prev) => ({ ...prev, [day]: (prev[day] ?? []).filter((e) => !ids.includes(e.id)) }));
@@ -86,9 +95,17 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
     logAdd([e], `Added ${kcal} kcal`);
   };
 
-  if (!normalMeals) return <NormalDaySetup />;
+  if (!normalMeals && !routine?.on) return <NormalDaySetup />;
   const yesterday = addDays(today, -1);
-  const normalAll = MEALS.flatMap(({ id }) => normalMeals[id]);
+  const onRoutine = routineCovers(routine, date);
+  const live = onRoutine && date === today && !routine.paused;
+  const missed =
+    date !== today || routine?.paused
+      ? null
+      : routineCovers(routine, yesterday)
+        ? emptyYesterday(routine, log, today, missedSeen) && { ask: 'Did you eat the routine?', fill: fillYesterday }
+        : normalMeals &&
+          missedYesterday(normal, log, skipLog, today, missedSeen) && { ask: 'Was it your normal day?', fill: () => MEALS.flatMap(({ id }) => cloneEntries(normalMeals[id], id)) };
 
   return (
     <div className="page">
@@ -104,10 +121,11 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
         </button>
       </header>
 
-      {date === today && missedYesterday(normal, log, skipLog, today, missedSeen) && (
+      {missed && (
         <MissedCard
-          kcal={totals(normalAll).kcal}
-          onYes={() => logAdd(MEALS.flatMap(({ id }) => cloneEntries(normalMeals[id], id)), 'Filled in yesterday', yesterday)}
+          ask={missed.ask}
+          kcal={totals(missed.fill()).kcal}
+          onYes={() => logAdd(missed.fill(), 'Filled in yesterday', yesterday)}
           onNo={() => {
             setMissedSeen(() => yesterday);
             setDate(yesterday);
@@ -119,24 +137,45 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
         <div className="hero-nums">
           <div className="big">{fmt(sum.kcal)}</div>
           <div className="of">of {fmt(t.kcal)} kcal</div>
-          <div className="left">{left >= 0 ? `${fmt(left)} to go` : `${fmt(-left)} over target`}
-            {days > 1 && <span className="streak"> · {days} days in a row</span>}</div>
-          <div className="mood-label">{MOOD_LABEL[mood]}</div>
+          <div className="left">{live ? nextLine(plan, left) : left >= 0 ? `${fmt(left)} to go` : `${fmt(-left)} over target`}
+            {days > 1 && !live && <span className="streak"> · {days} days in a row</span>}</div>
+          {onRoutine && !routine.paused ? (
+            <button className="chip-btn day-type" onClick={() => plan.setLift(!plan.lift)} aria-label={`${plan.lift ? 'Lifting' : 'Rest'} day. Change to a ${plan.lift ? 'rest' : 'lifting'} day`}>
+              {plan.lift ? 'Lifting day' : 'Rest day'} <span aria-hidden="true">⇄</span>
+            </button>
+          ) : (
+            !(onRoutine && routine.paused) && <div className="mood-label">{MOOD_LABEL[mood]}</div>
+          )}
         </div>
         <Ring value={sum.kcal} target={t.kcal}>
           <Mascot mood={mood} ratio={ratio} size={78} />
         </Ring>
       </section>
 
-      <TickCard
-        normal={normalMeals}
-        entries={entries}
-        skips={skips}
-        onAdd={logAdd}
-        onUntick={untick}
-        onUnskip={(m) => setSkip(m, false)}
-        onOther={setOther}
-      />
+      {onRoutine ? (
+        <RoutineCard
+          key={`routine-${date}`}
+          day={plan}
+          onAdd={logAdd}
+          onRemove={(gone, msg) => {
+            removeIds(date, gone.map((e) => e.id));
+            say({ msg, revert: () => addTo(date, gone) });
+          }}
+          say={(msg, revert) => say({ msg, revert })}
+        />
+      ) : (
+        normalMeals && (
+          <TickCard
+            normal={normalMeals}
+            entries={entries}
+            skips={skips}
+            onAdd={logAdd}
+            onUntick={untick}
+            onUnskip={(m) => setSkip(m, false)}
+            onOther={setOther}
+          />
+        )
+      )}
 
       <MealBox key={date} placeholder="Anything extra? Type or say it" onLog={logAdd} onScan={() => setAdding({ meal: 'snacks', scan: true, extra: true })} />
 
@@ -286,7 +325,7 @@ export function Today({ date, setDate, goPlan }: { date: string; setDate: (d: st
         </div>
       )}
 
-      {other && (
+      {other && normalMeals && (
         <MealWasSheet
           date={date}
           meal={other}
@@ -434,8 +473,8 @@ function EntrySheet({
   const [meal, setMeal] = useState<Meal>(entry.meal);
   const [day, setDay] = useState(date);
   const today = dayKey();
-  // Moved to another meal, an extra becomes part of that meal.
-  const next: Entry = { ...reserve(entry, servings), meal, extra: meal === entry.meal ? entry.extra : undefined };
+  // Moved to another meal, an extra becomes part of that meal, and a routine meal's food lets go of its step.
+  const next: Entry = { ...reserve(entry, servings), meal, extra: meal === entry.meal ? entry.extra : undefined, step: meal === entry.meal ? entry.step : undefined };
   return (
     <Sheet title={entry.name} onClose={onClose}>
       <div className="pick">
