@@ -27,7 +27,7 @@ export interface Undo {
   revert?: () => void;
 }
 
-export function Today({ date, setDate, goPlan, note }: { date: string; setDate: (d: string) => void; goPlan: () => void; note?: Undo | null }) {
+export function Today({ date, setDate, goPlan, goMorning, note }: { date: string; setDate: (d: string) => void; goPlan: () => void; goMorning: () => void; note?: Undo | null }) {
   const [log, setLog] = useLog();
   const [supps] = useSupplements();
   const [suppLog, setSuppLog] = useSuppLog();
@@ -135,9 +135,16 @@ export function Today({ date, setDate, goPlan, note }: { date: string; setDate: 
           <div className="left">{live ? nextLine(plan, left) : left >= 0 ? `${fmt(left)} to go` : `${fmt(-left)} over target`}
             {days > 1 && !live && <span className="streak"> · {days} days in a row</span>}</div>
           {onRoutine && !routine.paused ? (
-            <button className="chip-btn day-type" onClick={() => plan.setLift(!plan.lift)} aria-label={`${plan.lift ? 'Lifting' : 'Rest'} day. Change to a ${plan.lift ? 'rest' : 'lifting'} day`}>
-              {plan.lift ? 'Lifting day' : 'Rest day'} <span aria-hidden="true">⇄</span>
-            </button>
+            <div className="day-type">
+              <button className="chip-btn" onClick={() => plan.setLift(!plan.lift)} aria-label={`${plan.lift ? 'Lifting' : 'Rest'} day. Change to a ${plan.lift ? 'rest' : 'lifting'} day`}>
+                {plan.lift ? 'Lifting day' : 'Rest day'} <span aria-hidden="true">⇄</span>
+              </button>
+              {live && (
+                <button className="chip-btn" onClick={goMorning}>
+                  Start page
+                </button>
+              )}
+            </div>
           ) : (
             !(onRoutine && routine.paused) && <div className="mood-label">{MOOD_LABEL[mood]}</div>
           )}

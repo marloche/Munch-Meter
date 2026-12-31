@@ -2266,8 +2266,12 @@ button.dayplan-food .food-main {
 }
 .day-type {
   grid-column: 1 / -1;
-  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 8px;
+}
+.day-type .chip-btn {
   color: var(--ink);
 }
 .step-time {

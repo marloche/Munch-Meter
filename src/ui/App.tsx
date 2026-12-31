@@ -30,6 +30,7 @@ export function App() {
   const [date, setDate] = useState(dayKey());
   const [cookView, setCookView] = useState<CookView>('plan');
   const [note, setNote] = useState<Undo | null>(null);
+  const [reopened, setReopened] = useState(false);
   const [, wake] = useState(0);
   const [routine] = useRoutine();
   const [, setProfile] = useProfile();
@@ -37,8 +38,8 @@ export function App() {
   const { start, stop } = useRoutineSwitch();
   const nav = useRef<HTMLElement>(null);
   // Full screen, before anything else: my numbers if this phone has none, the offer to start the routine (once each),
-  // then its morning page (once a day).
-  const cover = !asked ? 'about' : routine === null ? 'start' : showMorning(routine, dayKey(), new Date().getHours()) ? 'morning' : null;
+  // then its morning page (once a day, or whenever I reopen it from Today).
+  const cover = !asked ? 'about' : routine === null ? 'start' : (reopened && routine.on && !routine.paused) || showMorning(routine, dayKey(), new Date().getHours()) ? 'morning' : null;
   useSoundCues();
   useTheme();
 
@@ -87,6 +88,7 @@ export function App() {
         ) : (
           <Morning
             onDone={(done) => {
+              setReopened(false);
               setNote(done ?? null);
               setDate(dayKey());
               setTab('today');
@@ -104,6 +106,7 @@ export function App() {
             date={date}
             setDate={setDate}
             note={note}
+            goMorning={() => setReopened(true)}
             goPlan={() => {
               setCookView('plan');
               setTab('cook');
