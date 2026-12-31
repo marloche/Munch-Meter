@@ -4,6 +4,7 @@ import { ACTIVITY, PACE, type Pace, type Sex } from '../logic/targets';
 import { uid } from '../logic/foods';
 import { feetIn } from '../logic/units';
 import { useProfile, useSettings, useSupplements, useTargets } from '../state';
+import { HeightPicker, SEXES } from './About';
 import { fmt, Mascot, NumField, num, Seg } from './bits';
 import { MyFoods } from './MyFoods';
 import { foodsLine } from '../logic/ticks';
@@ -122,27 +123,17 @@ export function Me() {
 
       <section className="card form">
         <h2>About you</h2>
-        <Seg<Sex> label="Sex" value={p.sex} onChange={(sex) => setP((x) => ({ ...x, sex }))} options={[{ id: 'male', label: 'Male' }, { id: 'female', label: 'Female' }]} />
+        <Seg<Sex> label="Sex" value={p.sex} onChange={(sex) => setP((x) => ({ ...x, sex }))} options={SEXES} />
         <div className="grid2">
           <NumField label="Age" value={p.age} onChange={(v) => setP((x) => ({ ...x, age: num(v) || x.age }))} />
           <label className="field">
             <span>Height ({feetIn(p.heightIn)})</span>
-            <span className="row tight">
-              <select aria-label="Feet" value={ft} onChange={(e) => setP((x) => ({ ...x, heightIn: Number(e.target.value) * 12 + inch }))}>
-                {[4, 5, 6, 7].map((n) => (
-                  <option key={n} value={n}>
-                    {n} ft
-                  </option>
-                ))}
-              </select>
-              <select aria-label="Inches" value={inch} onChange={(e) => setP((x) => ({ ...x, heightIn: ft * 12 + Number(e.target.value) }))}>
-                {Array.from({ length: 12 }, (_, n) => (
-                  <option key={n} value={n}>
-                    {n} in
-                  </option>
-                ))}
-              </select>
-            </span>
+            <HeightPicker
+              ft={ft}
+              inch={inch}
+              onFt={(n) => setP((x) => ({ ...x, heightIn: n * 12 + inch }))}
+              onInch={(n) => setP((x) => ({ ...x, heightIn: ft * 12 + n }))}
+            />
           </label>
           <NumField label="Starting weight" value={p.startLb} suffix="lb" onChange={(v) => setP((x) => ({ ...x, startLb: num(v) || x.startLb }))} />
           <NumField label="Goal weight" value={p.goalLb} suffix="lb" onChange={(v) => setP((x) => ({ ...x, goalLb: num(v) || x.goalLb }))} />

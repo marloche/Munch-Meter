@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, dayKey, diffDays, parseDay } from './dates';
-import { bmr, computeTargets, DEFAULT_PROFILE } from './targets';
+import { bmr, computeTargets, DEFAULT_PROFILE, profileFrom } from './targets';
 import { checkInDue, suggest, trendLine, weekAvg, weeksToGoal, type Weigh } from './trend';
 import { entryFrom, recentFoodIds, reserve, searchFoods, streak, totals, type Entry } from './foods';
 import { batchTotals, groceryList, lineCost, planTotals, recipeToFood, type Recipe } from './recipes';
@@ -16,7 +16,7 @@ describe('units', () => {
     expect(lbOz(85)).toBe('3 oz');
     expect(lbOz(453.6)).toBe('1 lb');
     expect(lbOz(510)).toBe('1 lb 2 oz');
-    expect(feetIn(71)).toBe(`5'11"`);
+    expect(feetIn(68)).toBe(`5'8"`);
   });
 });
 
@@ -30,19 +30,29 @@ describe('dates', () => {
 });
 
 describe('targets', () => {
-  it('matches the planned starting targets for 145 lb, 5\'11", 21, male, lifting 2–3x', () => {
-    expect(Math.round(bmr('male', 145, 71, 21))).toBe(1685);
+  // Worked out by hand: 725.7 + 1079.5 - 150 + 5 = 1660.2, x 1.45 = 2407.4, + 250 = 2657.
+  it('works out the targets for the made-up default profile', () => {
+    expect(Math.round(bmr('male', 160, 68, 30))).toBe(1660);
+    expect(Math.round(bmr('female', 160, 68, 30))).toBe(1494);
     const t = computeTargets(DEFAULT_PROFILE);
-    expect(t.tdee).toBe(2443);
-    expect(t.kcal).toBe(2690);
-    expect(t.protein).toBe(120);
+    expect(t.tdee).toBe(2407);
+    expect(t.kcal).toBe(2660);
+    expect(t.protein).toBe(130);
     expect(t.fat).toBe(75);
-    expect(t.carbs).toBe(385);
+    expect(t.carbs).toBe(365);
   });
   it('applies the calorie offset and recomputes protein from current weight', () => {
-    const t = computeTargets({ ...DEFAULT_PROFILE, kcalOffset: 150 }, 160);
-    expect(t.kcal).toBeGreaterThan(2840);
-    expect(t.protein).toBe(130);
+    const t = computeTargets({ ...DEFAULT_PROFILE, kcalOffset: 150 }, 180);
+    expect(t.kcal).toBe(2940);
+    expect(t.protein).toBe(145);
+  });
+  it('makes a profile only once every number is filled in', () => {
+    const d = { sex: 'female' as const, age: 40, heightIn: 64, startLb: 130, goalLb: 140 };
+    expect(profileFrom(d)).toEqual({ ...DEFAULT_PROFILE, ...d });
+    for (const k of ['age', 'heightIn', 'startLb', 'goalLb'] as const) {
+      expect(profileFrom({ ...d, [k]: '' })).toBeNull();
+      expect(profileFrom({ ...d, [k]: 0 })).toBeNull();
+    }
   });
 });
 
@@ -54,33 +64,33 @@ function series(end: string, days: number, start: number, perWeek: number): Weig
 describe('trend and check-in', () => {
   const today = '2026-12-31';
   it('waits without enough weigh-ins', () => {
-    expect(suggest(series(today, 5, 145, 0.5), today, 'slow').kind).toBe('wait');
+    expect(suggest(series(today, 5, 160, 0.5), today, 'slow').kind).toBe('wait');
   });
   it('holds when on pace', () => {
-    const s = suggest(series(today, 21, 145, 0.4), today, 'slow');
+    const s = suggest(series(today, 21, 160, 0.4), today, 'slow');
     expect(s.kind).toBe('hold');
     expect(s.thisWeek).toBeCloseTo(0.4, 5);
   });
   it('suggests +150 after two slow weeks', () => {
-    const s = suggest(series(today, 21, 145, 0.1), today, 'slow');
+    const s = suggest(series(today, 21, 160, 0.1), today, 'slow');
     expect(s).toMatchObject({ kind: 'up', kcal: 150 });
   });
   it('only holds after one slow week', () => {
-    expect(suggest(series(today, 14, 145, 0.1), today, 'slow').kind).toBe('hold');
+    expect(suggest(series(today, 14, 160, 0.1), today, 'slow').kind).toBe('hold');
   });
   it('suggests -100 when gaining too fast', () => {
-    expect(suggest(series(today, 14, 145, 1.2), today, 'slow')).toMatchObject({ kind: 'down', kcal: -100 });
+    expect(suggest(series(today, 14, 160, 1.2), today, 'slow')).toMatchObject({ kind: 'down', kcal: -100 });
   });
   it('averages and smooths', () => {
     const w = [
-      { date: '2026-12-01', lb: 145 },
-      { date: '2026-12-02', lb: 147 },
-      { date: '2026-12-03', lb: 146 },
+      { date: '2026-12-01', lb: 160 },
+      { date: '2026-12-02', lb: 162 },
+      { date: '2026-12-03', lb: 161 },
     ];
-    expect(weekAvg(w, '2026-12-03')).toBe(146);
-    expect(trendLine(w).map((x) => x.lb)).toEqual([145, 146, 146]);
-    expect(weeksToGoal(145, 175, 0.5)).toBe(60);
-    expect(weeksToGoal(145, 175, 0)).toBeNull();
+    expect(weekAvg(w, '2026-12-03')).toBe(161);
+    expect(trendLine(w).map((x) => x.lb)).toEqual([160, 161, 161]);
+    expect(weeksToGoal(160, 170, 0.5)).toBe(20);
+    expect(weeksToGoal(160, 170, 0)).toBeNull();
     expect(checkInDue(null, today)).toBe(true);
     expect(checkInDue('2026-12-28', today)).toBe(false);
   });

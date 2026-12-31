@@ -19,7 +19,7 @@ export function lbOz(grams: number): string {
   return rest ? `${lb} lb ${rest} oz` : `${lb} lb`;
 }
 
-/** 71 -> "5'11\"". */
+/** 68 -> "5'8\"". */
 export function feetIn(inches: number): string {
   const ft = Math.floor(inches / 12);
   return `${ft}'${Math.round(inches - ft * 12)}"`;

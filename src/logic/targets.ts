@@ -19,12 +19,13 @@ export interface Profile {
   fatPct: number;
 }
 
+/** Made-up numbers, because this repo is public. The real ones are typed in on the phone and stay there. */
 export const DEFAULT_PROFILE: Profile = {
   sex: 'male',
-  age: 21,
-  heightIn: 71,
-  startLb: 145,
-  goalLb: 175,
+  age: 30,
+  heightIn: 68,
+  startLb: 160,
+  goalLb: 170,
   activity: 1.45,
   pace: 'slow',
   kcalOffset: 0,
@@ -45,6 +46,13 @@ export const PACE: Record<Pace, { surplus: number; low: number; high: number; la
   slow: { surplus: 250, low: 0.25, high: 0.75, label: 'Slow (+250 kcal, ~0.25–0.5 lb/week)' },
   moderate: { surplus: 400, low: 0.5, high: 1.0, label: 'Moderate (+400 kcal, ~0.5–0.75 lb/week)' },
 };
+
+/** A new profile from the "About you" page, or null until every number is filled in. */
+export function profileFrom(d: { sex: Sex } & Record<'age' | 'heightIn' | 'startLb' | 'goalLb', number | ''>): Profile | null {
+  const { sex, age, heightIn, startLb, goalLb } = d;
+  if (!(Number(age) > 0 && Number(heightIn) > 0 && Number(startLb) > 0 && Number(goalLb) > 0)) return null;
+  return { ...DEFAULT_PROFILE, sex, age: Number(age), heightIn: Number(heightIn), startLb: Number(startLb), goalLb: Number(goalLb) };
+}
 
 /** Mifflin-St Jeor resting burn. */
 export function bmr(sex: Sex, lb: number, heightIn: number, age: number): number {

@@ -29,6 +29,8 @@ export interface CheckIn {
 }
 
 export const useProfile = sharedStored<Profile>('profile', DEFAULT_PROFILE);
+/** False on a phone that never saved a profile, where only the made-up default is available. */
+export const profileSaved = () => load<Profile | null>('profile', null) !== null;
 export const useLog = sharedStored<Record<string, Entry[]>>('log', {});
 export const useWeights = sharedStored<Weigh[]>('weights', []);
 export const useCustomFoods = sharedStored<Food[]>('foods', []);

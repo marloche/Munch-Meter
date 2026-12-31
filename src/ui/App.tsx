@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from './pixel';
 import { dayKey } from '../logic/dates';
 import { showMorning } from '../logic/routine';
-import { useRoutine } from '../state';
+import { profileSaved, useProfile, useRoutine } from '../state';
+import { About } from './About';
 import { Cook, type CookView } from './Cook';
 import { Me } from './Me';
 import { Prep } from './Prep';
@@ -31,10 +32,13 @@ export function App() {
   const [note, setNote] = useState<Undo | null>(null);
   const [, wake] = useState(0);
   const [routine] = useRoutine();
+  const [, setProfile] = useProfile();
+  const [asked, setAsked] = useState(profileSaved);
   const { start, stop } = useRoutineSwitch();
   const nav = useRef<HTMLElement>(null);
-  // Full screen, before anything else: the offer to start the routine (once), then its morning page (once a day).
-  const cover = routine === null ? 'start' : showMorning(routine, dayKey(), new Date().getHours()) ? 'morning' : null;
+  // Full screen, before anything else: my numbers if this phone has none, the offer to start the routine (once each),
+  // then its morning page (once a day).
+  const cover = !asked ? 'about' : routine === null ? 'start' : showMorning(routine, dayKey(), new Date().getHours()) ? 'morning' : null;
   useSoundCues();
   useTheme();
 
@@ -71,7 +75,14 @@ export function App() {
   if (cover)
     return (
       <div className="app">
-        {cover === 'start' ? (
+        {cover === 'about' ? (
+          <About
+            onSave={(p) => {
+              setProfile(() => p);
+              setAsked(true);
+            }}
+          />
+        ) : cover === 'start' ? (
           <RoutineStart onStart={start} onKeep={stop} />
         ) : (
           <Morning
