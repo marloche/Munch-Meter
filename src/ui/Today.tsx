@@ -1,7 +1,7 @@
 // Today: the calorie ring, quick actions, macros, supplements and each meal's entries.
 import { useEffect, useRef, useState } from 'react';
 import { addDays, dayKey, niceDay } from '../logic/dates';
-import { cloneEntries, MEALS, nudgeEntry, reserve, savableItems, streak, suppStreak, totals, uid, type Entry, type Meal } from '../logic/foods';
+import { cloneEntries, MEALS, reserve, savableItems, streak, suppStreak, totals, uid, type Entry, type Meal } from '../logic/foods';
 import { weekSummary } from '../logic/summary';
 import { fmtServings } from '../logic/units';
 import { emptyYesterday, routineCovers } from '../logic/routine';
@@ -88,11 +88,6 @@ export function Today({ date, setDate, goPlan, note }: { date: string; setDate: 
     const gone = mealEntries(entries, meal);
     removeIds(date, gone.map((e) => e.id));
     say({ msg: `Unticked ${mealName(meal).toLowerCase()}`, revert: () => addTo(date, gone) });
-  };
-
-  const nudge = (kcal: number) => {
-    const e = nudgeEntry(kcal, nowMeal);
-    logAdd([e], `Added ${kcal} kcal`);
   };
 
   if (!normalMeals && !routine?.on) return <NormalDaySetup />;
@@ -190,12 +185,6 @@ export function Today({ date, setDate, goPlan, note }: { date: string; setDate: 
             Plan day
           </button>
         )}
-        <button className="action nudge" onClick={() => nudge(100)} aria-label="Add 100 calories">
-          +100
-        </button>
-        <button className="action nudge" onClick={() => nudge(250)} aria-label="Add 250 calories">
-          +250
-        </button>
       </section>
 
       <section className="card">
@@ -304,7 +293,7 @@ export function Today({ date, setDate, goPlan, note }: { date: string; setDate: 
           <p className="hint">
             {week.avgKcal >= t.kcal * 0.95
               ? 'Averaging on target. That is how the scale moves.'
-              : `About ${fmt(t.kcal - week.avgKcal)} kcal a day short on average. A shake or a +250 nudge closes it.`}
+              : `About ${fmt(t.kcal - week.avgKcal)} kcal a day short on average. A shake or a glass of milk closes it.`}
           </p>
         </section>
       )}

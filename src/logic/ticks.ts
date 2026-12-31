@@ -51,7 +51,7 @@ export function freshen(items: Entry[], foods: Map<string, Food>): Entry[] {
 
 export type MealState = 'open' | 'eaten' | 'skipped';
 
-/** Extras and +100 nudges sit in a meal without ticking it. */
+/** Extras sit in a meal without ticking it. */
 export const mealEntries = (entries: Entry[], meal: Meal) => entries.filter((e) => e.meal === meal && !e.extra);
 
 export function mealState(entries: Entry[], skips: Meal[], meal: Meal): MealState {

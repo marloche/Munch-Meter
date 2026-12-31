@@ -6,7 +6,7 @@ import { matchRecipe, rankByPantry } from './pantry';
 import { fitServings, openSlots, planDay, score, type Candidate } from './planner';
 import { recipeToFood } from './recipes';
 import { weekSummary } from './summary';
-import { cloneEntries, entryFrom, nudgeEntry, savableItems, type Meal } from './foods';
+import { cloneEntries, entryFrom, savableItems, type Meal } from './foods';
 import { moodFor } from '../ui/bits';
 
 const foods = new Map(STAPLES.map((f) => [f.id, f]));
@@ -100,12 +100,8 @@ describe('repeat, copy and nudges', () => {
     expect(b.meal).toBe('snacks');
   });
   it('saves only real foods into a meal', () => {
-    const items = [entryFrom(egg, 2, 'lunch'), nudgeEntry(250, 'lunch'), { ...entryFrom(egg, 1, 'lunch'), foodId: 'b:egg-burrito' }];
+    const items = [entryFrom(egg, 2, 'lunch'), { ...entryFrom(egg, 1, 'lunch'), foodId: null, serving: 'quick add' }, { ...entryFrom(egg, 1, 'lunch'), foodId: 'b:egg-burrito' }];
     expect(savableItems(items)).toEqual([{ foodId: 's:egg-large', servings: 2 }]);
-  });
-  it('nudges add calories only', () => {
-    const n = nudgeEntry(100, 'snacks');
-    expect([n.kcal, n.protein, n.carbs, n.fat, n.foodId]).toEqual([100, 0, 0, 0, null]);
   });
 });
 

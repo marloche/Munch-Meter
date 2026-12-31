@@ -1522,15 +1522,6 @@ h3 {
   transform: translateY(1px) scale(0.985);
   transition-duration: 90ms;
 }
-.action.nudge {
-  flex: 0.8 1 0;
-  font-family: var(--text);
-  font-size: 1.0625rem;
-  font-weight: 800;
-  color: var(--accent);
-  background: var(--accent-soft);
-  box-shadow: var(--frame-gold);
-}
 .icon-btn.more {
   min-width: 40px;
   font-size: 1.125rem;
@@ -2363,6 +2354,67 @@ button.dayplan-food .food-main {
   font-size: 1.0625rem;
 }
 .exit small {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+.routine .tick-row.now .tick-foods {
+  white-space: normal;
+}
+.routine .btn.choose {
+  min-height: 44px;
+  margin: 6px 0 -8px;
+}
+.exit.version.picked {
+  box-shadow: var(--frame-gold);
+}
+.version-text {
+  flex: 1;
+  min-width: 0;
+}
+.exit .gone {
+  color: var(--danger);
+  font-weight: 700;
+}
+.version-n {
+  flex: none;
+  text-align: right;
+}
+.exit .version-n b {
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+.week-list p {
+  margin: 0 0 8px;
+}
+.week-list p b {
+  margin-right: 8px;
+  color: var(--accent);
+}
+.week-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.week-list li {
+  display: flex;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 2px dotted var(--line);
+}
+.week-list li > b {
+  flex: none;
+  width: 2.75rem;
+  color: var(--ink-2);
+}
+.week-list li.today > b {
+  color: var(--accent);
+}
+.week-list strong,
+.week-list small {
+  display: block;
+}
+.week-list small {
   color: var(--ink-2);
   font-size: 0.875rem;
   line-height: 1.35;

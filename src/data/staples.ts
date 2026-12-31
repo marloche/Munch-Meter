@@ -137,6 +137,7 @@ const DATA: Record<string, Row[]> = {
   'sauces & sweet': [
     ['Salsa', '2 tbsp', 32, 10, 0.5, 2, 0],
     ['Marinara sauce', '1/2 cup', 125, 70, 2, 10, 2],
+    ['Alfredo sauce', '1/4 cup', 62, 105, 1.5, 3, 9.5],
     ['Ketchup', '1 tbsp', 17, 17, 0.2, 4.6, 0],
     ['BBQ sauce', '2 tbsp', 36, 70, 0.3, 17, 0.2],
     ['Soy sauce', '1 tbsp', 16, 9, 1.3, 0.8, 0],

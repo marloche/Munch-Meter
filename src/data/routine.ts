@@ -1,4 +1,5 @@
-// The daily routine: the same few meals every day, each with an easier version, plus the weekly prep session.
+// The daily routine: a fixed shake and lunch, a snack, dinner and night drink that change by weekday, an easier version of each,
+// and the weekly prep session.
 // Amounts are servings of built-in foods, so the calories always come from the app's own food list.
 import type { Meal } from '../logic/foods';
 
@@ -15,10 +16,14 @@ export interface Part {
 
 export interface Dish {
   name: string;
+  /** Set on the versions of a meal that changes, so a pick survives a rename. */
+  id?: string;
   parts: Part[];
   /** The one thing to do with it. */
   how: string;
   drink?: boolean;
+  /** Starts from a prepped box of meat and pasta or rice. */
+  boxed?: boolean;
 }
 
 export interface Step {
@@ -32,6 +37,10 @@ export interface Step {
   dish: Dish;
   /** Same idea on another weekday (0 = Sunday). */
   weekday?: Record<number, Dish>;
+  /** What I can choose between on the day. The first one is `dish`. */
+  versions?: Dish[];
+  /** The version for each weekday, Sunday first. */
+  week?: string[];
   easier: Dish;
   /** For when the easier version needs something I'm out of too. */
   backup?: Dish;
@@ -45,6 +54,34 @@ const riceBowl = (name: string, meat: Part): Dish => ({
   parts: [meat, p('white-rice-cooked', 1.5), p('broccoli-cooked', 0.5), p('olive-oil', 0.5), p('soy-sauce', 1)],
   how: 'Microwave 3 min',
 });
+
+const BAGEL = p('bagel-plain', 1);
+const EGGS = p('egg-large', 2);
+const SNACKS: Dish[] = [
+  { id: 'pb', name: 'PB Bagel', parts: [BAGEL, p('peanut-butter', 1)], how: 'Toast it' },
+  { id: 'egg-cheese', name: 'Egg & Cheese Bagel', parts: [BAGEL, EGGS, p('cheddar-cheese', 0.5)], how: 'Microwave the eggs in a mug until set' },
+  { id: 'egg-cream', name: 'Egg & Cream Cheese Bagel', parts: [BAGEL, EGGS, p('cream-cheese', 0.5)], how: 'Microwave the eggs in a mug until set' },
+  { id: 'yogurt', name: 'Yogurt Crunch', parts: [p('greek-yogurt-plain-nonfat', 1), p('granola', 1), p('frozen-mixed-berries', 1), p('honey', 1)], how: 'Mix it in a bowl' },
+];
+
+const CHICKEN = p('chicken-breast-cooked', 1);
+const PASTA = p('pasta-cooked', 1.5);
+const RICE = p('white-rice-cooked', 1.25);
+const DINNERS: Dish[] = [
+  { id: 'marinara', boxed: true, name: 'Chicken Pasta', parts: [CHICKEN, PASTA, p('marinara-sauce', 1), p('olive-oil', 1)], how: 'Microwave 3 min with the sauce' },
+  { id: 'alfredo', boxed: true, name: 'Chicken Alfredo', parts: [CHICKEN, PASTA, p('alfredo-sauce', 2)], how: 'Microwave 3 min with the sauce' },
+  { id: 'noodles', boxed: true, name: 'Garlic Soy Noodles', parts: [CHICKEN, PASTA, EGGS, p('soy-sauce', 2), p('honey', 0.5)], how: 'Microwave 3 min with garlic, stir in the eggs, 1 more min until set' },
+  { id: 'fried-rice', boxed: true, name: 'Egg Fried Rice', parts: [CHICKEN, RICE, EGGS, p('soy-sauce', 2), p('olive-oil', 1)], how: 'Microwave 3 min, stir in the eggs, 1 more min until set' },
+  { id: 'burrito', boxed: true, name: 'Burrito Bowl', parts: [CHICKEN, RICE, p('black-beans-canned', 1), p('cheddar-cheese', 1), p('salsa', 1)], how: 'Microwave 3 min, salsa on top' },
+];
+
+const MILK = p('whole-milk', 1);
+const NIGHTS: Dish[] = [
+  { id: 'chocolate', name: 'Chocolate Milk', parts: [p('chocolate-milk-whole', 1)], how: 'Pour it', drink: true },
+  { id: 'honey', name: 'Honey Milk', parts: [MILK, p('honey', 1)], how: 'Warm it up', drink: true },
+  { id: 'cookies', name: 'Cookies & Milk', parts: [p('chocolate-chip-cookies', 1), MILK], how: 'Dunk them' },
+  { id: 'dark', name: 'Dark Chocolate & Milk', parts: [p('dark-chocolate-70', 0.5), MILK], how: 'Eat one, drink the other' },
+];
 
 export const STEPS: Step[] = [
   {
@@ -90,18 +127,18 @@ export const STEPS: Step[] = [
     id: 'bagel',
     meal: 'snacks',
     time: { rest: at(16), lift: at(16) },
-    dish: { name: 'PB Bagel', parts: [p('bagel-plain', 1), p('peanut-butter', 1)], how: 'Toast it' },
+    dish: SNACKS[0],
+    versions: SNACKS,
+    week: ['yogurt', 'pb', 'yogurt', 'egg-cheese', 'pb', 'egg-cream', 'egg-cheese'],
     easier: { name: 'Big Chocolate Milk', parts: [p('chocolate-milk-whole', 2)], how: 'Pour it. Done.', drink: true },
   },
   {
     id: 'pasta',
     meal: 'dinner',
     time: { rest: at(19), lift: at(19) },
-    dish: {
-      name: 'Chicken Pasta',
-      parts: [p('chicken-breast-cooked', 1), p('pasta-cooked', 1.5), p('marinara-sauce', 1), p('olive-oil', 1)],
-      how: 'Microwave 3 min',
-    },
+    dish: DINNERS[0],
+    versions: DINNERS,
+    week: ['alfredo', 'fried-rice', 'marinara', 'alfredo', 'noodles', 'burrito', 'marinara'],
     easier: {
       name: 'Fruit Smoothie',
       parts: [p('greek-yogurt-plain-nonfat', 1), p('whole-milk', 1), p('frozen-mixed-berries', 1), p('banana', 1), p('oats-old-fashioned-dry', 1), p('whey-protein-powder', 1)],
@@ -114,10 +151,15 @@ export const STEPS: Step[] = [
     meal: 'snacks',
     only: 'rest',
     time: { rest: at(21, 30), lift: at(21, 30) },
-    dish: { name: 'Chocolate Milk', parts: [p('chocolate-milk-whole', 1)], how: 'Pour it', drink: true },
+    dish: NIGHTS[0],
+    versions: NIGHTS,
+    week: ['chocolate', 'honey', 'cookies', 'chocolate', 'dark', 'honey', 'cookies'],
     easier: { name: 'Two Spoons of PB', parts: [p('peanut-butter', 1)], how: 'Two big spoons, straight from the jar.' },
   },
 ];
+
+/** Every dish a meal can be, not counting its easier version. */
+export const dishesOf = (s: Step): Dish[] => [...new Set([s.dish, ...Object.values(s.weekday ?? {}), ...(s.versions ?? [])])];
 
 /** How each food reads on a routine page, and which pantry items count as having it. */
 export interface Item {
@@ -133,13 +175,16 @@ export interface Item {
   pantry: string[];
 }
 
-const DAIRY = ['s:whole-milk', 's:chocolate-milk-whole', 's:greek-yogurt-plain-nonfat', 's:whey-protein-powder'];
-const WHEAT = ['s:bagel-plain', 's:pasta-cooked'];
+const DAIRY = ['s:whole-milk', 's:chocolate-milk-whole', 's:greek-yogurt-plain-nonfat', 's:whey-protein-powder', 's:cheddar-cheese', 's:cream-cheese', 's:alfredo-sauce'];
+// Soy sauce is brewed with wheat.
+const WHEAT = ['s:bagel-plain', 's:pasta-cooked', 's:soy-sauce'];
+const COOKIES = ['s:chocolate-chip-cookies'];
 const BEEF = ['s:ground-beef-90-10-cooked', 's:steak-sirloin-cooked'];
-/** Foods that go together when one of them made me feel bad. */
-export const FAMILIES: { name: string; foods: string[] }[] = [
-  { name: 'dairy', foods: DAIRY },
-  { name: 'wheat', foods: WHEAT },
+/** Foods that go together when one of them made me feel bad. `also` leaves with the family, but doesn't take it along. */
+export const FAMILIES: { name: string; foods: string[]; also?: string[] }[] = [
+  { name: 'dairy', foods: DAIRY, also: COOKIES },
+  { name: 'wheat', foods: WHEAT, also: COOKIES },
+  { name: 'egg', foods: ['s:egg-large'], also: COOKIES },
   { name: 'beef', foods: BEEF },
 ];
 
@@ -147,7 +192,7 @@ export const ITEMS: Record<string, Item> = {
   's:orange-juice': { word: 'Juice', name: 'orange juice', unit: 'cup', per: 1, pantry: ['orange-juice'] },
   's:medjool-date': { word: 'Dates', name: 'medjool date', many: 'medjool dates', unit: '', per: 1, pantry: ['dates'] },
   's:banana': { word: 'Banana', name: 'banana', many: 'bananas', unit: '', per: 1, pantry: ['banana'] },
-  's:whole-milk': { name: 'whole milk', unit: 'cup', per: 1, pantry: ['milk'] },
+  's:whole-milk': { word: 'Milk', name: 'whole milk', unit: 'cup', per: 1, pantry: ['milk'] },
   's:chocolate-milk-whole': { word: 'Chocolate Milk', name: 'chocolate milk', unit: 'cup', per: 1, pantry: ['chocolate-milk'] },
   's:oats-old-fashioned-dry': { name: 'oats', unit: 'cup', per: 0.5, pantry: ['oats', 'steel-cut-oats'] },
   's:peanut-butter': { word: 'PB', name: 'peanut butter', unit: 'tbsp', per: 2, pantry: ['peanut-butter'] },
@@ -165,6 +210,16 @@ export const ITEMS: Record<string, Item> = {
   's:marinara-sauce': { name: 'marinara', unit: 'cup', per: 0.5, pantry: ['marinara-sauce'] },
   's:greek-yogurt-plain-nonfat': { name: 'Greek yogurt', unit: 'container', per: 1, pantry: ['greek-yogurt'] },
   's:frozen-mixed-berries': { name: 'frozen berries', unit: 'cup', per: 1, pantry: ['frozen-mixed-berries', 'strawberry', 'blueberry', 'blackberry', 'raspberry'] },
+  's:egg-large': { name: 'egg', many: 'eggs', unit: '', per: 1, pantry: ['egg'] },
+  's:cheddar-cheese': { name: 'cheddar', unit: 'oz', per: 1, pantry: ['cheddar', 'sharp-cheddar', 'mexican-cheese-blend', 'monterey-jack', 'colby-jack'] },
+  's:cream-cheese': { name: 'cream cheese', unit: 'tbsp', per: 2, pantry: ['cream-cheese'] },
+  's:granola': { name: 'granola', unit: 'cup', per: 0.5, pantry: ['granola'] },
+  's:honey': { name: 'honey', unit: 'tbsp', per: 1, pantry: ['honey', 'maple-syrup'] },
+  's:alfredo-sauce': { name: 'alfredo sauce', unit: 'cup', per: 0.25, pantry: ['alfredo-sauce'] },
+  's:black-beans-canned': { name: 'black beans', unit: 'cup', per: 0.5, pantry: ['black-beans', 'pinto-beans'] },
+  's:salsa': { name: 'salsa', unit: 'tbsp', per: 2, pantry: ['salsa'] },
+  's:chocolate-chip-cookies': { name: 'cookie', many: 'cookies', unit: '', per: 2, pantry: ['cookies'] },
+  's:dark-chocolate-70': { name: 'dark chocolate', unit: 'oz', per: 1, pantry: ['dark-chocolate'] },
   's:avocado': { word: 'Avocado', name: 'avocado', unit: '', per: 0.5, pantry: ['avocado'] },
   'u:soy-milk': { word: 'Soy Milk', name: 'soy milk', unit: 'cup', per: 1, pantry: ['soy-milk'] },
 };
@@ -193,20 +248,20 @@ export const BUY_DRY: Record<string, string> = {
   's:pasta-cooked': 's:pasta-dry',
 };
 
-/** The weekly session. Amounts match one week of the steps above; a test keeps them in line. */
+/** The weekly session. Amounts match one week of the steps above; a test keeps them in line. `prepSteps` fills in the {words}. */
 export const PREP = {
   minutes: 90,
   boxes: 12,
   steps: [
-    { do: 'Start the slow stuff', how: 'Oven to 425°F. Cook 3¼ cups of dry rice, and boil water for 1½ lb of pasta.' },
+    { do: 'Start the slow stuff', how: 'Oven to 425°F. {dry}' },
     { do: 'Bake the chicken', how: '2⅓ lb of breast on a tray until 165°F inside, about 20 to 25 min. Add one fish fillet for the last 12 min, until 145°F.' },
     { do: 'Cook the beef, then the steak', how: 'Brown 1¼ lb of lean ground beef in 3 tbsp of olive oil until 160°F. Sear ¼ lb of steak to 145°F, rest it 3 min, slice it.' },
     { do: 'Do the broccoli', how: 'Steam or microwave 2 bags.' },
     { do: 'Cool it fast', how: 'Spread the rice on a tray. Rice goes in the fridge within 1 hour, everything else within 2.' },
-    { do: 'Fill 6 rice boxes', how: 'Each: 3 oz meat, 1½ cups rice, ½ cup broccoli, 1 tbsp soy sauce. 5 beef, 1 steak.' },
-    { do: 'Fill 6 pasta boxes', how: 'Each: 4 oz chicken, 1½ cups pasta, ½ cup marinara, 1 tbsp olive oil. The fish bowl and a 7th pasta are for today.' },
+    { do: 'Fill 6 beef boxes', how: 'Each: 3 oz meat, 1½ cups rice, ½ cup broccoli, 1 tbsp soy sauce. 5 beef, 1 steak.' },
+    { do: 'Fill 6 chicken boxes', how: 'Each: 4 oz chicken. {boxes}. No sauce: it goes on when you heat them. The fish bowl and the {sunday} are for today.' },
     { do: 'Bag 7 shakes', how: 'Each: ½ cup oats and 1 scoop of protein powder. Mornings are then pour, dump, blend.' },
-    { do: 'Put it away', how: 'Fridge: 3 rice and 3 pasta for Mon, Tue, Wed. Freezer: 3 rice and 3 pasta for Thu, Fri, Sat. Steak is Saturday.' },
+    { do: 'Put it away', how: 'Fridge, for Mon to Wed: 3 beef, {fridge}. Freezer, for Thu to Sat: 2 beef, the steak, {freezer}.' },
   ],
   store: 'From Wednesday, move the next day\'s 2 boxes to the fridge each night. Reheat until steaming (165°F), once.',
 };

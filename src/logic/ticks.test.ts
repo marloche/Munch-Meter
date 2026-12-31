@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STAPLES } from '../data/staples';
 import { STARTER_PLAN, STARTER_RECIPES } from '../data/starters';
-import { entryFrom, nudgeEntry, totals, type Entry, type Meal } from './foods';
+import { entryFrom, totals, type Entry, type Meal } from './foods';
 import { recipeToFood } from './recipes';
 import { foodsLine, freshen, mealState, missedYesterday, nextOpen, normalFromPlan, pastMeals, restOfDay, sizeEntry, SIZES, type NormalDay } from './ticks';
 
@@ -43,7 +43,7 @@ describe('ticks', () => {
   });
 
   it('extras and nudges never tick a meal', () => {
-    expect(mealState([nudgeEntry(100, 'lunch'), { ...e('s:banana', 'lunch'), extra: true }], [], 'lunch')).toBe('open');
+    expect(mealState([{ ...e('s:banana', 'lunch'), foodId: null, serving: 'quick add', extra: true }, { ...e('s:banana', 'lunch'), extra: true }], [], 'lunch')).toBe('open');
   });
 
   it('adds only what is still open, as fresh copies', () => {

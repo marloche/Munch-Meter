@@ -1,6 +1,6 @@
 // The daily routine: which meals today has, what counts as done, and what to do when I'm out of something or a food is off.
 // Nothing here logs by itself: a meal only counts after a tap.
-import { BUY_DRY, FAMILIES, ITEMS, STEPS, SWAPS, type Dish, type Part, type Step, type StepId } from '../data/routine';
+import { BUY_DRY, dishesOf, FAMILIES, ITEMS, PREP, STEPS, SWAPS, type Dish, type Part, type Step, type StepId } from '../data/routine';
 import { addDays, parseDay } from './dates';
 import { entryFrom, scale, ZERO, type Entry, type Food, type Totals } from './foods';
 import type { PlanItem } from './recipes';
@@ -33,6 +33,8 @@ export interface RoutineDay {
   lift?: boolean;
   /** Meals I couldn't have (no food, or it made me feel bad). */
   out?: StepId[];
+  /** The version I chose instead of the planned one, for this day only. */
+  pick?: Partial<Record<StepId, string>>;
 }
 export type RoutineDays = Record<string, RoutineDay>;
 
@@ -82,10 +84,46 @@ export function without(dish: Dish, avoid: string[]): Dish {
   return { ...dish, name, parts: [...parts].map(([foodId, servings]) => ({ foodId, servings })) };
 }
 
-/** Today's version of a meal. With everything in it turned off, the easier version steps in. */
-export function dishFor(step: Step, date: string, avoid: string[] = []): Dish {
-  const dish = without(step.weekday?.[parseDay(date).getDay()] ?? step.dish, avoid);
-  return dish.parts.length ? dish : without(step.easier, avoid);
+/**
+ * What I can choose between for a meal that changes: the versions with nothing turned off in them.
+ * If every one has something, then the ones where a stand-in covers it.
+ */
+export function versionsFor(step: Step, avoid: string[] = []): Dish[] {
+  const all = step.versions ?? [];
+  const clean = all.filter((d) => d.parts.every((x) => !avoid.includes(x.foodId)));
+  if (clean.length) return clean;
+  const covered = (id: string) => !avoid.includes(id) || (!!SWAPS[id] && !avoid.includes(SWAPS[id][0]));
+  return all.filter((d) => d.parts.every((x) => covered(x.foodId))).map((d) => without(d, avoid));
+}
+
+/** The day's version of a meal: my pick, or the planned one. With everything in it turned off, the easier version steps in. */
+export function dishFor(step: Step, date: string, avoid: string[] = [], pick?: string): Dish {
+  const weekday = parseDay(date).getDay();
+  if (step.versions) {
+    const list = versionsFor(step, avoid);
+    const hit = list.find((d) => d.id === pick) ?? list.find((d) => d.id === step.week?.[weekday]) ?? list[weekday % list.length];
+    if (hit) return hit;
+  } else {
+    const dish = without(step.weekday?.[weekday] ?? step.dish, avoid);
+    if (dish.parts.length) return dish;
+  }
+  return without(step.easier, avoid);
+}
+
+export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+const CARB = ['s:pasta-cooked', 's:white-rice-cooked'];
+const IN_BOX = [...CARB, 's:chicken-breast-cooked', 's:ground-beef-90-10-cooked'];
+/** Which prepped box a dish starts from. Read from the food, so a stand-in counts as what it is. */
+export function boxOf(dish: Dish): 'pasta' | 'rice' | null {
+  const carb = dish.boxed && dish.parts.find((x) => CARB.includes(x.foodId));
+  return carb ? (carb.foodId === CARB[0] ? 'pasta' : 'rice') : null;
+}
+
+/** "1 bagel, 2 eggs, ½ oz cheddar", or once there are boxes, what goes on one: "Pasta box, ½ cup marinara". */
+export function contents(dish: Dish, prepped = false): string {
+  const box = prepped ? boxOf(dish) : null;
+  const add = dish.parts.filter((x) => !box || !IN_BOX.includes(x.foodId)).map((x) => amount(x).join(' '));
+  return [...(box ? [`${cap(box)} box`] : []), ...add].join(', ');
 }
 
 /** The day's meals in order, minus any with nothing left to eat in them. */
@@ -204,12 +242,12 @@ export function easierFor(step: Step, avoid: string[], pantry: Set<string>): Dis
   return backup?.parts.length && missingParts(easier, pantry).length && !missingParts(backup, pantry).length ? backup : easier;
 }
 
-/** What I can make right now instead: this meal minus what's out, its easier versions, then the rest of the routine by closest calories. */
-export function canMake(step: Step, date: string, avoid: string[], pantry: Set<string>, foods: Map<string, Food>, scoop?: Scoop, limit = 3): Dish[] {
-  const own = dishFor(step, date, avoid);
+/** What I can make right now instead: another version, an easier one, this meal minus what's out, then the rest of the routine by closest calories. */
+export function canMake(step: Step, date: string, avoid: string[], pantry: Set<string>, foods: Map<string, Food>, scoop?: Scoop, limit = 4, pick?: string): Dish[] {
+  const own = dishFor(step, date, avoid, pick);
   const kcal = dishTotals(own, foods, scoop).kcal;
   const ready = (d: Dish) => d.parts.length > 0 && !missingParts(d, pantry).length;
-  const first = [own, without(step.easier, avoid), ...(step.backup ? [without(step.backup, avoid)] : [])].filter(ready);
+  const first = [own, ...versionsFor(step, avoid), without(step.easier, avoid), ...(step.backup ? [without(step.backup, avoid)] : [])].filter(ready);
   // Before lifting it's juice, dates or fruit, nothing heavier.
   const others =
     step.id === 'pre'
@@ -228,23 +266,35 @@ export function canMake(step: Step, date: string, avoid: string[], pantry: Set<s
 
 /** Turning off milk turns off the rest of the dairy too. */
 export const familyOf = (foodId: string) => FAMILIES.find((f) => f.foods.includes(foodId));
-export const avoidWith = (avoid: string[], foodId: string) => [...new Set([...avoid, ...(familyOf(foodId)?.foods ?? [foodId])])];
+const withFamily = (foodId: string) => {
+  const f = familyOf(foodId);
+  return f ? [...f.foods, ...(f.also ?? [])] : [foodId];
+};
+/** What leaves along with the families that are off, like cookies with dairy. */
+const alongWith = (avoid: string[], except?: string) => FAMILIES.filter((f) => f.name !== except && f.foods.some((x) => avoid.includes(x))).flatMap((f) => f.also ?? []);
+export const avoidWith = (avoid: string[], foodId: string) => [...new Set([...avoid, ...withFamily(foodId)])];
 export const allowAgain = (avoid: string[], foodId: string) => {
-  const gone = familyOf(foodId)?.foods ?? [foodId];
-  return avoid.filter((x) => !gone.includes(x));
+  const gone = withFamily(foodId);
+  const stay = alongWith(avoid, familyOf(foodId)?.name);
+  return avoid.filter((x) => !gone.includes(x) || stay.includes(x));
+};
+/** One food for each thing I turned off, to offer it back: a family counts once. */
+export const turnedOff = (avoid: string[]): string[] => {
+  const along = alongWith(avoid);
+  return [...new Set(avoid.filter((x) => !along.includes(x)).map((x) => familyOf(x)?.foods.find((f) => avoid.includes(f)) ?? x))];
 };
 
 // ---------- Shopping ----------
 
 const LIFT_DAYS = [1, 3, 5];
+/** A date on that weekday. 2027-01-03 is a Sunday; only the weekday matters. */
+const weekdayDate = (d: number) => `2027-01-${String(3 + d).padStart(2, '0')}`;
 /** One week of the routine as a shopping plan: 3 lifting days, 4 rest days. */
 export function weekPlan(avoid: string[], foods: Map<string, Food>, scoop?: Scoop): PlanItem[] {
   const need = new Map<string, number>();
   for (let d = 0; d < 7; d++) {
-    // 2027-01-03 is a Sunday; only the weekday matters.
-    const date = `2027-01-${String(3 + d).padStart(2, '0')}`;
     for (const step of stepsFor(LIFT_DAYS.includes(d), avoid)) {
-      for (const part of dishFor(step, date, avoid).parts) {
+      for (const part of dishFor(step, weekdayDate(d), avoid).parts) {
         const hit = resolve(part, foods, scoop);
         if (!hit) continue;
         const dry = foods.get(BUY_DRY[hit[0].id] ?? '');
@@ -256,9 +306,53 @@ export function weekPlan(avoid: string[], foods: Map<string, Food>, scoop?: Scoo
   return [...need].map(([foodId, n]) => ({ id: foodId, foodId, amount: n }));
 }
 
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** The week at a glance: what never changes, then each day's dinner and the rest of what's different. */
+export function weekView(avoid: string[]): { always: string; days: { day: string; dinner: string; rest: string }[] } {
+  const steps = stepsFor(false, avoid);
+  const fixed = steps.filter((s) => !s.versions);
+  const usual = new Map(fixed.map((s) => [s.id, dishFor(s, weekdayDate(1), avoid).name]));
+  return {
+    always: [...usual.values()].join(', '),
+    days: DAYS.map((day, d) => {
+      const name = (s: Step) => dishFor(s, weekdayDate(d), avoid).name;
+      const dinner = steps.find((s) => s.meal === 'dinner');
+      const rest = steps.filter((s) => s !== dinner && name(s) !== usual.get(s.id)).map(name);
+      return { day, dinner: dinner ? name(dinner) : '', rest: rest.join(' · ') };
+    }),
+  };
+}
+
+const quarter = (n: number) => fraction(Math.round(n * 4) / 4);
+/** The prep steps with this week's amounts in them, so turning a food off changes the cooking too. */
+export function prepSteps(avoid: string[], foods: Map<string, Food>): { do: string; how: string }[] {
+  const need = new Map(weekPlan(avoid, foods).map((x) => [x.foodId, x.amount]));
+  const [rice, pasta] = [need.get('s:white-rice-dry') ?? 0, need.get('s:pasta-dry') ?? 0];
+  const lb = (pasta * (foods.get('s:pasta-dry')?.grams ?? 0)) / 453.6;
+  const dry = [
+    ...(rice ? [`cook ${quarter(rice / 4)} cups of dry rice`] : []),
+    ...(pasta ? [`boil water for ${quarter(lb)} lb of pasta`] : []),
+  ].join(', and ');
+  const dinner = STEPS.find((s) => s.id === 'pasta')!;
+  const boxes = (from: number, to: number) => {
+    const kinds = DAYS.map((_, d) => boxOf(dishFor(dinner, weekdayDate(d), avoid))).slice(from, to + 1);
+    return (['pasta', 'rice'] as const).map((k) => [k, kinds.filter((x) => x === k).length] as const).filter(([, n]) => n);
+  };
+  const cups = { pasta: '1½ cups pasta', rice: '1¼ cups rice' };
+  const all = boxes(1, 6);
+  const words: Record<string, string> = {
+    dry: dry && `${cap(dry)}.`,
+    boxes: all.length > 1 ? all.map(([k, n]) => `${n} ${n === 1 ? 'gets' : 'get'} ${cups[k]}`).join(', ') : all.map(([k]) => `All get ${cups[k]}`).join(''),
+    sunday: dishFor(dinner, weekdayDate(0), avoid).name,
+    fridge: boxes(1, 3).map(([k, n]) => `${n} chicken ${k}`).join(', '),
+    freezer: boxes(4, 6).map(([k, n]) => `${n} chicken ${k}`).join(', '),
+  };
+  return PREP.steps.map((s) => ({ ...s, how: s.how.replace(/\{(\w+)\}/g, (_, w: string) => words[w]) }));
+}
+
 /** Foods only the easier versions need. They have to be in the house before a bad day, not after. */
 export function easierOnly(avoid: string[], pantry: Set<string>): string[] {
-  const main = new Set(STEPS.flatMap((s) => [s.dish, ...Object.values(s.weekday ?? {})]).flatMap((d) => without(d, avoid).parts.map((x) => x.foodId)));
+  const main = new Set(STEPS.flatMap((s) => (s.versions ? versionsFor(s, avoid) : dishesOf(s))).flatMap((d) => without(d, avoid).parts.map((x) => x.foodId)));
   const easier = new Set(STEPS.flatMap((s) => without(s.easier, avoid).parts.map((x) => x.foodId)));
   return [...easier].filter((id) => !main.has(id) && !has(id, pantry));
 }

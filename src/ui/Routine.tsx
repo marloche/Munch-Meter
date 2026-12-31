@@ -1,6 +1,6 @@
 // The daily routine on screen: the start page, the morning page, today's list, and the easier version and exits behind "Don't feel like it".
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { ITEMS, PREP, ROUTINE_KCAL, STEPS, SWAPS, type Dish, type Step, type StepId } from '../data/routine';
+import { dishesOf, ITEMS, PREP, ROUTINE_KCAL, STEPS, SWAPS, type Dish, type Step, type StepId } from '../data/routine';
 import { addDays, dayKey, parseDay } from '../logic/dates';
 import { entryFrom, totals, type Entry } from '../logic/foods';
 import { ingredientName } from '../logic/pantry';
@@ -10,7 +10,9 @@ import {
   asStep,
   avoidWith,
   canMake,
+  cap,
   clock,
+  contents,
   dayTotals,
   dishEntries,
   dishFor,
@@ -20,9 +22,13 @@ import {
   has,
   missingParts,
   partNames,
+  prepSteps,
   routineRows,
   stock,
   timeOf,
+  turnedOff,
+  versionsFor,
+  weekView,
   without,
   type Row,
 } from '../logic/routine';
@@ -33,6 +39,9 @@ import { MealBox } from './MealBox';
 import { Icon, type IconName } from './pixel';
 
 const STEP_ICON: Record<StepId, IconName> = { pre: 'juice', shake: 'shake', bowl: 'bowl', bagel: 'bagel', pasta: 'noodles', milk: 'milk' };
+/** The versions that look different from the rest of their meal. */
+const DISH_ICON: Record<string, IconName> = { 'egg-cheese': 'egg', 'egg-cream': 'egg', yogurt: 'strawberry', 'fried-rice': 'egg', burrito: 'bowl', honey: 'honey', cookies: 'cookie', dark: 'chocolate' };
+const iconFor = (step: Step, dish: Dish): IconName => DISH_ICON[dish.id ?? ''] ?? STEP_ICON[step.id];
 const EMPTY: string[] = [];
 
 // ---------- The clock ----------
@@ -120,7 +129,10 @@ export function useRoutineDay(date: string) {
     next: rows.find((r) => r.now),
     setLift: (on: boolean) => setDays((prev) => ({ ...prev, [date]: { ...prev[date], lift: on } })),
     setOut,
-    dish: (step: Step) => dishFor(step, date, avoid),
+    /** What I picked for a meal that changes, if I did. */
+    picked: day?.pick,
+    setPick: (id: StepId, version: string | undefined) => setDays((prev) => ({ ...prev, [date]: { ...prev[date], pick: { ...prev[date]?.pick, [id]: version } } })),
+    dish: (step: Step) => dishFor(step, date, avoid, day?.pick?.[step.id]),
     sum: (dish: Dish) => dishTotals(dish, byId, scoop),
     entriesFor: (step: Step, dish: Dish) => dishEntries(step, dish, byId, scoop),
     setHave: (foodId: string, on: boolean) => setPantry((prev) => stock(prev, foodId, on)),
@@ -191,21 +203,22 @@ export function RoutineStart({ onStart, onKeep }: { onStart: () => void; onKeep:
   const today = dayKey();
   const rest = dayTotals(today, false, [], byId);
   const lift = dayTotals(today, true, [], byId);
+  const dishes = STEPS.map((s) => ({ step: s, dish: dishFor(s, today) }));
   return (
     <main className="page">
       <h1 className="page-title">The routine</h1>
-      <p className="muted">The same meals every day, in order. No deciding, no skipping.</p>
+      <p className="muted">Today's meals, in order. The snack, dinner and night drink change through the week. No deciding, no skipping.</p>
       <section className="card tick-card">
-        {STEPS.map((s) => (
+        {dishes.map(({ step: s, dish }) => (
           <div key={s.id} className="tick-row">
             <div className="supp">
               <span className="px-slot small" aria-hidden="true">
-                <Icon name={STEP_ICON[s.id]} size={20} />
+                <Icon name={iconFor(s, dish)} size={20} />
               </span>
               <span className="supp-text">
-                <span className="supp-name">{s.dish.name}</span>
+                <span className="supp-name">{dish.name}</span>
                 <span className="supp-sub">
-                  {fmt(dishTotals(s.dish, byId).kcal)} kcal{s.only ? ` · ${s.only === 'lift' ? 'lifting' : 'rest'} days` : ''}
+                  {fmt(dishTotals(dish, byId).kcal)} kcal{s.only ? ` · ${s.only === 'lift' ? 'lifting' : 'rest'} days` : ''}
                 </span>
               </span>
             </div>
@@ -272,7 +285,7 @@ export function Morning({ onDone }: { onDone: (note?: Note) => void }) {
               <span>I start my day with</span> {dish.name}
             </h1>
             <div className="morning-art" aria-hidden="true">
-              <Icon name={STEP_ICON[row.step.id]} size={tight ? 48 : 112} />
+              <Icon name={iconFor(row.step, dish)} size={tight ? 48 : 112} />
               <Mascot mood="hungry" size={tight ? 40 : 62} ratio={0} />
             </div>
           </div>
@@ -348,11 +361,13 @@ export function RoutineCard({
   say: (msg: string, revert?: () => void) => void;
 }) {
   const [open, setOpen] = useState<Step | null>(null);
+  const [choosing, setChoosing] = useState<Step | null>(null);
   const { resume } = useRoutineSwitch();
   const minutes = useMinutes();
   const weekday = parseDay(day.date).getDay();
   // Boxes exist once there has been a prep Sunday since I started.
   const prepped = addDays(day.date, -weekday) >= (day.routine?.since ?? '');
+  const boxes = prepped && weekday !== 0;
   const eat = (step: Step, dish: Dish) => {
     day.setOut(step.id, false);
     onAdd(day.entriesFor(step, dish), `Logged ${dish.name}`);
@@ -372,11 +387,25 @@ export function RoutineCard({
   return (
     <section className="card tick-card routine" aria-label="Meals">
       {day.rows.map((row) => (
-        <RoutineRow key={row.step.id} row={row} day={day} onEat={eat} onUndo={onRemove} onEasier={() => setOpen(row.step)} />
+        <RoutineRow key={row.step.id} row={row} day={day} boxes={boxes} onEat={eat} onUndo={onRemove} onEasier={() => setOpen(row.step)} onChoose={() => setChoosing(row.step)} />
       ))}
       {day.isToday && weekday === 0 && <p className="hint">Prep day. The steps are in Prep.</p>}
       {day.isToday && !prepped && <p className="hint">Prep day is Sunday. Until then, make each meal fresh.</p>}
       {day.isToday && prepped && PREP_NIGHTS.includes(weekday) && minutes >= 17 * 60 && <p className="hint">Tonight: move tomorrow's 2 boxes from the freezer to the fridge.</p>}
+      {choosing && (
+        <VersionSheet
+          day={day}
+          step={choosing}
+          prepped={boxes}
+          onPick={(dish) => {
+            const before = day.picked?.[choosing.id];
+            day.setPick(choosing.id, dish.id);
+            if (dish.id !== day.dish(choosing).id) say(`${dish.name} today`, () => day.setPick(choosing.id, before));
+            setChoosing(null);
+          }}
+          onClose={() => setChoosing(null)}
+        />
+      )}
       {open && (
         <StepSheet
           day={day}
@@ -400,18 +429,24 @@ export function RoutineCard({
 function RoutineRow({
   row: { step, state, out: off, now, entries },
   day,
+  boxes,
   onEat,
   onUndo,
   onEasier,
+  onChoose,
 }: {
   row: Row;
   day: Day;
+  /** There are prepped boxes in the fridge. */
+  boxes: boolean;
   onEat: (step: Step, dish: Dish) => void;
   onUndo: (gone: Entry[], msg: string) => void;
   onEasier: () => void;
+  onChoose: () => void;
 }) {
   const dish = day.dish(step);
   const had = state === 'eaten';
+  const changes = !!step.versions;
   // The easier version keeps its own name; food logged any other way ticks the meal it stood in for.
   const as = entries.find((e) => e.step && e.step.as !== 'Something else')?.step?.as;
   const name = (had && as) || dish.name;
@@ -421,17 +456,18 @@ function RoutineRow({
     ? `${as ? '' : 'Something else · '}${kcal} kcal`
     : state === 'missed'
       ? `${off ? 'Not today' : 'Missed'}. Tap if you ${dish.drink ? 'drank' : 'ate'} it`
-      : `${kcal} kcal${now ? ` · ${dish.how.toLowerCase()}` : ''}`;
+      : `${kcal} kcal${now ? ` · ${changes ? contents(dish, boxes) : dish.how.toLowerCase()}` : ''}`;
   const body = (
     <>
       <span className="px-slot small" aria-hidden="true">
-        <Icon name={STEP_ICON[step.id]} size={20} />
+        <Icon name={iconFor(step, dish)} size={20} />
       </span>
       <span className="supp-text">
         <span className="supp-name">{name}</span>
         <span className="supp-sub">
           <span className="tick-foods">{sub}</span>
         </span>
+        {now && changes && <span className="supp-sub">{dish.how}</span>}
       </span>
       <span className="step-time">{clock(timeOf(step, day.lift))}</span>
     </>
@@ -449,6 +485,11 @@ function RoutineRow({
             Don't feel like it
           </button>
         </div>
+        {versionsFor(step, day.avoid).length > 1 && (
+          <button className="btn ghost wide choose" onClick={onChoose}>
+            <span aria-hidden="true">⇄</span> Something else
+          </button>
+        )}
       </div>
     );
   return (
@@ -460,6 +501,42 @@ function RoutineRow({
         </span>
       </button>
     </div>
+  );
+}
+
+// ---------- "Something else" ----------
+
+const ASK: Partial<Record<StepId, string>> = { bagel: 'Which snack?', pasta: 'Which dinner?', milk: 'Which one tonight?' };
+
+/** The day's versions of a meal, the current one first. The shake and the beef and rice have none, so they never get here. */
+function VersionSheet({ day, step, prepped, onPick, onClose }: { day: Day; step: Step; prepped: boolean; onPick: (dish: Dish) => void; onClose: () => void }) {
+  const now = day.dish(step);
+  const list = versionsFor(step, day.avoid);
+  return (
+    <Sheet title={ASK[step.id] ?? 'Which one?'} onClose={onClose}>
+      {[...list.filter((d) => d.id === now.id), ...list.filter((d) => d.id !== now.id)].map((d) => {
+        const sum = day.sum(d);
+        const out = missingParts(d, day.pantry);
+        const label = `${d.name}: ${contents(d, prepped)}. ${fmt(sum.kcal)} calories, ${fmt(sum.protein)} grams of protein${out.length ? `. Out of ${partNames(out)}` : ''}`;
+        return (
+          <button key={d.id} className={`exit version ${d.id === now.id ? 'picked' : ''}`} aria-pressed={d.id === now.id} aria-label={label} onClick={() => onPick(d)}>
+            <span className="px-slot small" aria-hidden="true">
+              <Icon name={iconFor(step, d)} size={22} />
+            </span>
+            <span className="version-text">
+              <b>{d.name}</b>
+              <small>{contents(d, prepped)}</small>
+              {out.length > 0 && <small className="gone">Out of {partNames(out)}</small>}
+            </span>
+            <span className="version-n">
+              <b>{fmt(sum.kcal)}</b>
+              <small>{fmt(sum.protein)} g</small>
+            </span>
+          </button>
+        );
+      })}
+      <p className="hint center">Tap one to have it today. Tomorrow goes back to the plan.</p>
+    </Sheet>
   );
 }
 
@@ -501,7 +578,7 @@ function StepSheet({
         <div className="versus">
           <div className="was">
             <span className="px-slot" aria-hidden="true">
-              <Icon name={STEP_ICON[step.id]} size={28} />
+              <Icon name={iconFor(step, main)} size={28} />
             </span>
             <b>{main.name}</b>
             <span>{nums(main)}</span>
@@ -579,7 +656,7 @@ function StepSheet({
 
   if (view === 'bad') {
     const mine = main.parts.map((x) => x.foodId);
-    const rest = [...new Set(STEPS.flatMap((s) => [...day.dish(s).parts, ...without(s.easier, day.avoid).parts]).map((x) => x.foodId))].filter((id) => !mine.includes(id));
+    const rest = [...new Set(STEPS.flatMap((s) => [day.dish(s), ...versionsFor(s, day.avoid), without(s.easier, day.avoid)].flatMap((d) => d.parts)).map((x) => x.foodId))].filter((id) => !mine.includes(id));
     const pick = (id: string) => {
       const before = day.avoid;
       const family = familyOf(id);
@@ -606,12 +683,12 @@ function StepSheet({
         {chips(mine)}
         <h3 className="list-head">Another one</h3>
         {chips(rest)}
-        <p className="hint">It leaves every meal, and this one is off for today. Picking one dairy, wheat or beef food turns off all of them.</p>
+        <p className="hint">It leaves every meal, and this one is off for today. Picking one dairy, wheat or beef food turns off all of them. Cookies go with dairy, wheat or eggs.</p>
       </Sheet>
     );
   }
 
-  const options = canMake(step, day.date, day.avoid, day.pantry, day.foods, day.scoop);
+  const options = canMake(step, day.date, day.avoid, day.pantry, day.foods, day.scoop, undefined, day.picked?.[step.id]);
   return (
     <Sheet title="What's missing?" onClose={onClose}>
       <p className="hint">Tap anything you're out of.</p>
@@ -658,8 +735,6 @@ function StepSheet({
     </Sheet>
   );
 }
-
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 function Emergency() {
   return (
@@ -717,7 +792,7 @@ export function RoutineSettings() {
             <>
               <h3 className="list-head">Turned off</h3>
               <div className="chips">
-                {[...new Set(routine.avoid.map((id) => familyOf(id)?.foods.find((f) => routine.avoid.includes(f)) ?? id))].map((id) => (
+                {turnedOff(routine.avoid).map((id) => (
                   <button key={id} className="chip-btn" onClick={() => setRoutine((r) => r && { ...r, avoid: allowAgain(r.avoid, id) })}>
                     Allow {familyOf(id)?.name ?? ITEMS[id]?.name}
                   </button>
@@ -728,7 +803,7 @@ export function RoutineSettings() {
           <Shortfall />
         </>
       ) : (
-        <p className="hint">The routine is the same meals every day, with a page to start each morning.</p>
+        <p className="hint">The routine picks every meal for you, with a page to start each morning.</p>
       )}
       {picking && (
         <AddFood
@@ -749,21 +824,45 @@ function Shortfall() {
   const { byId } = useAllFoods();
   const t = useTargets();
   if (!routine) return null;
-  const kcal = dayTotals(dayKey(), false, routine.avoid, byId, routine.scoop).kcal;
+  // Days differ a little, so compare the week's average.
+  const today = dayKey();
+  const kcal = Array.from({ length: 7 }, (_, i) => dayTotals(addDays(today, i), false, routine.avoid, byId, routine.scoop).kcal).reduce((a, b) => a + b, 0) / 7;
   const short = t.kcal - kcal;
-  return short > t.kcal * 0.05 ? <p className="hint">The routine comes to {fmt(kcal)} kcal a day. That's {fmt(short)} under your target, so add extras.</p> : null;
+  return short > t.kcal * 0.05 ? <p className="hint">The routine comes to about {fmt(kcal)} kcal a day. That's {fmt(short)} under your target, so add extras.</p> : null;
 }
 
 // ---------- Prep ----------
 
-/** The weekly session, in the order that keeps the stove busy. */
+/** What gets cooked on prep day. Everything else is put together on the day. */
+const PREPPED = new Set(['s:chicken-breast-cooked', 's:pasta-cooked', ...STEPS.filter((s) => s.id === 'bowl').flatMap(dishesOf).flatMap((d) => d.parts.map((x) => x.foodId))]);
+
+/** The week's meals, then the weekly session, in the order that keeps the stove busy. */
 export function RoutinePrep() {
   const [routine] = useRoutine();
+  const { byId } = useAllFoods();
   const avoid = routine?.avoid ?? EMPTY;
-  const mine = new Set(STEPS.filter((s) => s.id === 'bowl' || s.id === 'pasta').flatMap((s) => [s.dish, ...Object.values(s.weekday ?? {})]).flatMap((d) => d.parts.map((x) => x.foodId)));
-  const off = avoid.filter((id) => mine.has(id));
+  const off = avoid.filter((id) => PREPPED.has(id));
+  const week = weekView(avoid);
+  const weekday = parseDay(dayKey()).getDay();
   return (
     <>
+      <section className="card week-list" aria-label="This week's meals">
+        <p>
+          <b>Every day</b> {week.always}
+        </p>
+        <ul>
+          {week.days.map((d, n) => (
+            <li key={d.day} className={n === weekday ? 'today' : ''} aria-current={n === weekday ? 'date' : undefined}>
+              <b>{d.day}</b>
+              <span>
+                <strong>{d.dinner}</strong>
+                <small>{d.rest}</small>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="hint">Lifting days skip the night drink. You have juice and dates before the gym instead.</p>
+      </section>
       <section className="card">
         <p className="dish-sum bare">
           Sunday, <b>{PREP.minutes}</b> min, <b>{PREP.boxes}</b> boxes
@@ -778,7 +877,7 @@ export function RoutinePrep() {
         })}
       </section>
       <ol className="card prep-steps">
-        {PREP.steps.map((s) => (
+        {prepSteps(avoid, byId).map((s) => (
           <li key={s.do}>
             <b>{s.do}</b>
             <span>{s.how}</span>
